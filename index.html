@@ -848,7 +848,7 @@ try{ db = logWrapDb(db); }catch(e){ /* régi böngésző: marad a naplózás né
 
   /* A weblap változatának száma. Minden feltöltésnél eggyel feljebb lép,
      így egy pillantással látszik, hogy a frissítés megérkezett-e (Ctrl+F5 után). */
-  var BUILD = 104;
+  var BUILD = 105;
   var BUILD_DATE = '2026-11-15';
 
   /* A régi weblap (Google Sites) címe — a láblécben és a galéria súgójában is ez szerepel. */
@@ -1864,8 +1864,17 @@ try{ db = logWrapDb(db); }catch(e){ /* régi böngésző: marad a naplózás né
     if(!ELO_ID){ ELO_ID = 'legujabb'; }
     /* A program a saját esemény-azonosítójával tölt fel, ami eltérhet a weblap
        verseny-azonosítójától – ezért a LEGÚJABB feltöltést mutatjuk. */
-    db.collection('verseny_elo').orderBy('ts','desc').limit(1).get().then(function(snap){
-      var d = (snap && snap.docs && snap.docs.length) ? snap.docs[0] : null;
+  /* Az élő oldal a legújabb ÉLŐ állást mutatja (a végeredmény-bejegyzéseket kihagyjuk). */
+  db.collection('verseny_elo').orderBy('ts','desc').limit(10).get().then(function(snap){
+    var d = null;
+    if(snap && snap.docs){
+      for(var qi = 0; qi < snap.docs.length; qi++){
+        var dq = snap.docs[qi];
+        var xq = dq.data() || {};
+        if(String(xq.tipus || '') === 'eredmeny') continue;
+        d = dq; break;
+      }
+    }
       var box = el.querySelector('#elo-tartalom');
       if(!d || !d.exists){ if(box) box.textContent = T('Még nincs feltöltött állás.','Zatiaľ nie je nahratý stav.'); return; }
       var x = d.data() || {};
