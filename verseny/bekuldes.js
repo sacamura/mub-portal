@@ -11,7 +11,11 @@
 (function (global) {
   'use strict';
 
-  var GY = 'verseny_bekuld';          /* a gyűjtemény neve */
+  /* A beküldések a verseny_torzs gyűjteménybe kerülnek (ez engedélyezett a
+     Firestore szabályokban), „bekuld-" azonosító-előtaggal – így nem keverednek
+     a törzslistával (az a „lista" dokumentumban van). */
+  var GY = 'verseny_torzs';
+  var BEKULD_ELOTAG = 'bekuld-';
 
   /* A weblap saját (nyilvános) Firebase-konfigurációja – ugyanaz, mint az index.html-ben. */
   var CONFIG = {
@@ -73,8 +77,9 @@
       keszul(function (h, db2) {
         if (h) return cb(h);
         bekuld.ts = Date.now();
-        db2.collection(GY).add(bekuld)
-          .then(function (ref) { cb(null, ref.id); })
+        var docId = BEKULD_ELOTAG + String(bekuld.e || '') + '-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7);
+        db2.collection(GY).doc(docId).set(bekuld)
+          .then(function () { cb(null, docId); })
           .catch(function (e) { cb(e); });
       });
     },
@@ -84,12 +89,18 @@
     listaz: function (esemenyId, cb) {
       keszul(function (h, db2) {
         if (h) return cb(h);
-        db2.collection(GY).where('e', '==', String(esemenyId)).limit(50).get()
+        db2.collection(GY).limit(400).get()
           .then(function (snap) {
             var ki = [];
-            snap.forEach(function (d) { var x = d.data() || {}; x.id = d.id; ki.push(x); });
+            snap.forEach(function (d) {
+              if (String(d.id).indexOf(BEKULD_ELOTAG) !== 0) return;   /* a törzslista kimarad */
+              var x = d.data() || {};
+              if (String(x.e || '') !== String(esemenyId)) return;
+              x.id = d.id;
+              ki.push(x);
+            });
             ki.sort(function (a, b) { return (b.ts || 0) - (a.ts || 0); });
-            cb(null, ki);
+            cb(null, ki.slice(0, 50));
           })
           .catch(function (e) { cb(e); });
       });
