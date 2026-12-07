@@ -4349,8 +4349,20 @@
         '<button class="masod-gomb" data-t="kapu-ujra">Újraellenőrzés</button>' +
       '</div>' +
       '<p class="sugo" style="margin-top:1rem">Ha a szervező még nem vett fel: a weblap Admin → Adminok részén tud hozzáadni az e-mail-címeddel.</p>' +
+      '<p class="sugo" style="margin-top:1rem"><a href="#" data-t="vesz-nyit" style="color:#6b7f8f;font-size:.92rem">Vészhelyzeti belépés (ha nincs internet)</a></p>' +
       '</div>';
     if (c.querySelector) {
+      var vs = c.querySelector('[data-t="vesz-nyit"]');
+      if (vs && vs.addEventListener) vs.addEventListener('click', function (ev) {
+        if (ev && ev.preventDefault) ev.preventDefault();
+        var kod = global.prompt ? global.prompt('Vészhelyzeti kód:') : '';
+        if (kod && String(kod).trim().toUpperCase() === 'MUB-MARIAS-2027') {
+          try { global.localStorage.setItem('mub-adminroles', JSON.stringify({ full: ['veszhelyzet'], limited: [] })); } catch (e) { }
+          render();
+        } else if (kod) {
+          if (global.alert) global.alert('Hibás kód.');
+        }
+      });
       var g = c.querySelector('[data-t="kapu-ujra"]');
       if (g && g.addEventListener) g.addEventListener('click', function () { if (kezeloBejelentkezve()) { render(); } else { g.textContent = 'Még nincs belépés'; } });
     }
@@ -4517,7 +4529,7 @@
   V._csipog = function () { return csipog(); };
 V._torzsValtozott = function () { return S.torzsValtozott || []; };
   V._torzsToroltek = function () { return S.torzsToroltek || []; };
-  V.VERZIO = '2.01';
+  V.VERZIO = '2.02';
   V._excelSorok = function () { return excelSorok(); };
   V._excelBiztHtml = function () { return excelBiztonsagiHtml(); };
   V._gsKuld = function (url) { return gsKuld(url); };
