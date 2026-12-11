@@ -854,7 +854,7 @@ try{ db = logWrapDb(db); }catch(e){ /* régi böngésző: marad a naplózás né
 
   /* A weblap változatának száma. Minden feltöltésnél eggyel feljebb lép,
      így egy pillantással látszik, hogy a frissítés megérkezett-e (Ctrl+F5 után). */
-  var BUILD = 108;
+  var BUILD = 109;
   var BUILD_DATE = '2026-11-15';
 
   /* A régi weblap (Google Sites) címe — a láblécben és a galéria súgójában is ez szerepel. */
@@ -4990,14 +4990,29 @@ try{ db = logWrapDb(db); }catch(e){ /* régi böngésző: marad a naplózás né
       }
       var list = hits.map(function(h){ return '• ' + h.name; }).join('\n');
       if(!confirm(T('Ezt a jelentkezést törlöm:','Túto prihlášku zmažem:') + '\n\n' + list + '\n\n' + T('Biztos?','Naozaj?'))){ done(); return; }
-      var tasks = hits.map(function(h){ return db.collection('registrations').doc(h.id).delete(); });
+      /* Nem töröljük (azt a szabályok anonim módon nem engedik), hanem
+         „visszavonva” jelölést teszünk rá — a listákból így eltűnik. */
+      var okN = 0, hiba = null;
+      var tasks = hits.map(function(h){
+        return new Promise(function(res){
+          withdrawRegDoc(h.id, function(ok, err){
+            if(ok) okN++;
+            else if(!hiba) hiba = err;
+            res();
+          });
+        });
+      });
       Promise.all(tasks).then(function(){
         invalidate('registrations');
-        alert(T('A jelentkezés visszavonva.','Prihláška bola zrušená.'));
-        resetRegForm();
-      }).catch(function(err){
+        CACHE.registrations = null;
         done();
-        alert(T('Nem sikerült visszavonni: ','Nepodarilo sa zrušiť: ') + err.message);
+        if(okN){
+          alert(T('A jelentkezés visszavonva.','Prihláška bola zrušená.'));
+          resetRegForm();
+        } else {
+          alert(T('Nem sikerült visszavonni. Kérjük, próbálja meg újra, vagy szóljon a szervezőnek.','Zrušenie sa nepodarilo. Skúste znova alebo sa obráťte na organizátora.')
+            + (hiba ? ' (' + (hiba.code || hiba.message) + ')' : ''));
+        }
       });
     }).catch(function(err){
       done();
