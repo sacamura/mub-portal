@@ -358,6 +358,10 @@
   .whonextmark{display:inline-block; background:var(--accent); color:#fff; font-size:.76rem; font-weight:800;
     padding:.12rem .45rem; border-radius:999px; letter-spacing:.04em; vertical-align:middle}
   .codewarn{color:var(--danger); font-weight:700; margin:.3rem 0 .6rem}
+  .wdc-box{text-align:center}
+  .wdc-who{display:block; font-size:1.5rem; font-weight:800; color:var(--ink); margin:.2rem 0 .35rem}
+  .wdc-sub{display:block; font-size:1rem; color:var(--ink-soft); margin-bottom:.15rem}
+  .wdc-q{display:block; margin-top:.7rem; font-size:1.02rem}
   .duptaken{border:2px solid var(--danger); background:var(--surface); color:var(--ink); margin:.2rem 0 .8rem}
   .duptaken strong{color:var(--danger)}
   .whobox[open]>summary{border-bottom:1px solid var(--border)}
@@ -856,7 +860,7 @@ try{ db = logWrapDb(db); }catch(e){ /* régi böngésző: marad a naplózás né
 
   /* A weblap változatának száma. Minden feltöltésnél eggyel feljebb lép,
      így egy pillantással látszik, hogy a frissítés megérkezett-e (Ctrl+F5 után). */
-  var BUILD = 113;
+  var BUILD = 114;
   var BUILD_DATE = '2026-11-15';
 
   /* A régi weblap (Google Sites) címe — a láblécben és a galéria súgójában is ez szerepel. */
@@ -4956,7 +4960,7 @@ try{ db = logWrapDb(db); }catch(e){ /* régi böngésző: marad a naplózás né
     return '<details class="whobox noprint" style="margin-top:1.8rem">'
       + '<summary>'+esc(T('Visszavonás: ha már jelentkezett, de mégsem tud jönni','Zrušenie prihlášky: ak ste sa už prihlásili, ale nemôžete prísť'))+'</summary>'
       + '<div class="whobody">'
-      + '<p class="meta">'+esc(T('Írja be ugyanazt az azonosító számot, amivel jelentkezett — a jelentkezés törlődik. Az azonosítót és a nevet is írja be — így nem lehet véletlenül másét visszavonni.','Zadajte to isté identifikačné číslo, ktorým ste sa prihlásili — prihláška sa zruší. Je v poriadku aj to, ak niekto odhlási niekoho iného (napr. mladý pomôže staršiemu hráčovi).'))+'</p>'
+      + '<p class="meta">'+esc(T('Írja be ugyanazt az azonosító számot, amivel jelentkezett — a jelentkezés törlődik. Az azonosítót és a nevet is írja be. Ha egy idős játékosnak segít, az ő adatait írja be — így nem lehet véletlenül másét visszavonni.','Zadajte to isté identifikačné číslo, ktorým ste sa prihlásili — prihláška sa zruší. Je v poriadku aj to, ak niekto odhlási niekoho iného (napr. mladý pomôže staršiemu hráčovi).'))+'</p>'
       + '<div class="field"><label for="w-tid">'+esc(T('Melyik verseny?','Ktorý turnaj?'))+'</label><select id="w-tid">'+opts+'</select></div>'
       + '<div class="field"><label for="w-code">'+esc(T('Azonosító (rövid kód)','Identifikačné číslo (krátky kód)'))+'</label><input id="w-code" inputmode="numeric" autocomplete="off" placeholder="43"></div>'
       + '<div class="field"><label for="w-name">'+esc(T('Név (ugyanaz, amivel jelentkezett)','Meno (to isté, ako pri prihláške)'))+'</label><input id="w-name" autocomplete="off" placeholder="'+esc(T('Vezetéknév és keresztnév','Priezvisko a meno'))+'"></div>'
@@ -5033,14 +5037,15 @@ try{ db = logWrapDb(db); }catch(e){ /* régi böngésző: marad a naplózás né
   /* Kijelentkezés a versenyről a nyilvános jelentkezői listán.
      Szándékos, kétlépéses művelet: előbb a „Kijelentkezés” gomb, utána egy
      megerősítő ablak. Így nem lehet véletlen kattintással kiírni valakit. */
-  var pendingWithdraw = null;   /* { id, name } – éppen megerősítésre vár */
-  function askWithdrawReg(id, name){
-    pendingWithdraw = { id: id, name: name };
+  var pendingWithdraw = null;   /* { id, name, tour, code } – éppen megerősítésre vár */
+  function askWithdrawReg(id, name, tour, code){
+    pendingWithdraw = { id: id, name: name, tour: tour || '', code: code || '' };
     var t = document.getElementById('wdc-text');
     if(t){
-      t.innerHTML = esc(T('Biztosan kijelentkezteti: ','Naozaj chcete odhlásiť: '))
-        + '<strong>' + esc(name) + '</strong>'
-        + esc(T(' a jelentkezők közül?',' zo zoznamu prihlásených?'));
+      t.innerHTML = '<span class="wdc-who">' + esc(name) + '</span>'
+        + (code ? '<span class="wdc-sub">' + esc(T('azonosító: ','ID: ')) + esc(code) + '</span>' : '')
+        + (tour ? '<span class="wdc-sub">' + esc(tour) + '</span>' : '')
+        + '<span class="wdc-q">' + esc(T('Ez a személy jelentkezett erre a versenyre. Kijelentkezteti őt?','Táto osoba sa prihlásila na tento turnaj. Odhlásiť ju?')) + '</span>';
     }
     var b = document.getElementById('wdc');
     if(b) b.hidden = false;
@@ -5082,10 +5087,10 @@ try{ db = logWrapDb(db); }catch(e){ /* régi böngésző: marad a naplózás né
     return '<div id="wdc" class="cbox" hidden role="dialog" aria-modal="true" aria-labelledby="wdc-title">'
       + '<div class="cbox-card">'
       + '<h2 class="cbox-title" id="wdc-title">'+esc(T('Kijelentkezés a versenyről','Odhlásenie z turnaja'))+'</h2>'
-      + '<p class="cbox-text" id="wdc-text"></p>'
-      + '<p class="meta">'+esc(T('Ez nem vonható vissza. Ha csak véletlenül kattintott, nyomja meg a „Mégsem” gombot.','Toto sa nedá vrátiť. Ak ste klikli omylom, stlačte „Zrušiť”.'))+'</p>'
+      + '<div class="cbox-text wdc-box" id="wdc-text"></div>'
+      + '<p class="meta">'+esc(T('Ez nem vonható vissza. Ha nem ezt a személyt akarta kijelenteni, nyomja meg a „Mégsem” gombot.','Toto sa nedá vrátiť. Ak ste nechceli odhlásiť túto osobu, stlačte „Zrušiť”.'))+'</p>'
       + '<div class="cbox-btns">'
-      + '<button type="button" class="btn danger" onclick="MUB.confirmWithdrawReg()">'+esc(T('Igen, kijelentkeztetem','Áno, odhlásiť'))+'</button>'
+      + '<button type="button" class="btn danger" onclick="MUB.confirmWithdrawReg()">'+esc(T('Igen, őt kijelentkeztetem','Áno, odhlásiť ju'))+'</button>'
       + '<button type="button" class="btn secondary" id="wdc-skip" onclick="MUB.cancelWithdrawReg()">'+esc(T('Mégsem','Zrušiť'))+'</button>'
       + '</div></div></div>';
   }
@@ -5704,13 +5709,14 @@ try{ db = logWrapDb(db); }catch(e){ /* régi böngésző: marad a naplózás né
             + (full ? ' <span class="badge" style="background:var(--danger);color:#fff">'+esc(T('megtelt','naplnené'))+'</span>' : '')
             + ' <span class="meta">'+status+'</span>'
             + '</summary>'
-            + '<div class="table-wrap"><table class="list"><thead><tr><th>#</th><th>'+esc(T('Név','Meno'))+'</th><th>'+esc(T('Azonosító szám','Identifikačné číslo'))+'</th></tr></thead><tbody>'
+            + '<div class="table-wrap"><table class="list"><thead><tr><th>#</th><th>'+esc(T('Név','Meno'))+'</th><th>'+esc(T('Azonosító szám','Identifikačné číslo'))+'</th><th class="noprint">'+esc(T('Kijelentkezés','Odhlásenie'))+'</th></tr></thead><tbody>'
             + mine.map(function(r,i){
-                return '<tr><td class="num">'+(i+1)+'</td><td>'+esc(niceName(r.name))+'</td><td class="num">'+esc(shortCodeOf(r.code))+'</td></tr>';
+                return '<tr><td class="num">'+(i+1)+'</td><td>'+esc(niceName(r.name))+'</td><td class="num">'+esc(shortCodeOf(r.code))+'</td>'
+                  + '<td class="noprint"><button type="button" class="btn sm secondary withdrawbtn" title="'+esc(T('Kijelentkezés a versenyről','Odhlásenie z turnaja'))+'" onclick="MUB.askWithdrawReg(\''+jsq(r.id)+'\',\''+jsq(r.name)+'\',\''+jsq(T(t.location_hu,t.location_sk))+'\',\''+jsq(shortCodeOf(r.code))+'\')">'+esc(T('Kijelentkezés','Odhlásenie'))+'</button></td></tr>';
               }).join('')
             + '</tbody></table></div>'
-            + '<p class="meta" style="margin:.4rem 0 0">'+esc(T('Ez a lista csak olvasható: más jelentkezését itt nem lehet visszavonni. A sajátját az „Az én jelentkezéseim” fülön (ezen a gépen) vagy az azonosító számával tudja visszavonni.',
-                                                                    'Tento zoznam je len na čítanie: prihlášku iného tu nemožno zrušiť. Svoju zrušíte na karte „Moje prihlášky” (na tomto počítači) alebo pomocou svojho identifikačného čísla.'))+'</p>'
+            + '<p class="meta" style="margin:.4rem 0 0">'+esc(T('A „Kijelentkezés” gombnál a portál mindig megmutatja, KIT jelent ki — így nem lehet véletlenül másét. Ha egy idős játékosnak segít, ellenőrizze, hogy az ő neve szerepel-e a kérdésben.',
+                                                                    'Pri tlačidle „Odhlásenie” portál vždy ukáže, KOHO odhlasuje — nedá sa to omylom. Ak pomáhate staršiemu hráčovi, skontrolujte, či je v otázke jeho meno.'))+'</p>'
             + '<div class="toolbar noprint" style="margin:.5rem 0 .1rem"><div>'
             + '<button type="button" class="btn sm" onclick="MUB.printAttendancePublic(\''+jsq(t.id)+'\')">🖨 '+esc(T('Jelenléti ív nyomtatása','Vytlačiť prezenčnú listinu'))+'</button>'
             + ' <span class="meta">'+esc(T('A nyomtatás bejelentkezés nélkül is működik.','Tlač funguje aj bez prihlásenia.'))+'</span></div></div>'
