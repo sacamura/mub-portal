@@ -358,6 +358,8 @@
   .whonextmark{display:inline-block; background:var(--accent); color:#fff; font-size:.76rem; font-weight:800;
     padding:.12rem .45rem; border-radius:999px; letter-spacing:.04em; vertical-align:middle}
   .codewarn{color:var(--danger); font-weight:700; margin:.3rem 0 .6rem}
+  .duptaken{border:2px solid var(--danger); background:var(--surface); color:var(--ink); margin:.2rem 0 .8rem}
+  .duptaken strong{color:var(--danger)}
   .whobox[open]>summary{border-bottom:1px solid var(--border)}
   .whobox .table-wrap{padding:.2rem .7rem .7rem}
   .whobody{padding:1rem 1.1rem}
@@ -854,7 +856,7 @@ try{ db = logWrapDb(db); }catch(e){ /* régi böngésző: marad a naplózás né
 
   /* A weblap változatának száma. Minden feltöltésnél eggyel feljebb lép,
      így egy pillantással látszik, hogy a frissítés megérkezett-e (Ctrl+F5 után). */
-  var BUILD = 109;
+  var BUILD = 113;
   var BUILD_DATE = '2026-11-15';
 
   /* A régi weblap (Google Sites) címe — a láblécben és a galéria súgójában is ez szerepel. */
@@ -4954,21 +4956,29 @@ try{ db = logWrapDb(db); }catch(e){ /* régi böngésző: marad a naplózás né
     return '<details class="whobox noprint" style="margin-top:1.8rem">'
       + '<summary>'+esc(T('Visszavonás: ha már jelentkezett, de mégsem tud jönni','Zrušenie prihlášky: ak ste sa už prihlásili, ale nemôžete prísť'))+'</summary>'
       + '<div class="whobody">'
-      + '<p class="meta">'+esc(T('Írja be ugyanazt az azonosító számot, amivel jelentkezett — a jelentkezés törlődik. Az is rendben van, ha valaki mást jelent ki (pl. egy fiatal segít egy idős játékosnak).','Zadajte to isté identifikačné číslo, ktorým ste sa prihlásili — prihláška sa zruší. Je v poriadku aj to, ak niekto odhlási niekoho iného (napr. mladý pomôže staršiemu hráčovi).'))+'</p>'
+      + '<p class="meta">'+esc(T('Írja be ugyanazt az azonosító számot, amivel jelentkezett — a jelentkezés törlődik. Az azonosítót és a nevet is írja be — így nem lehet véletlenül másét visszavonni.','Zadajte to isté identifikačné číslo, ktorým ste sa prihlásili — prihláška sa zruší. Je v poriadku aj to, ak niekto odhlási niekoho iného (napr. mladý pomôže staršiemu hráčovi).'))+'</p>'
       + '<div class="field"><label for="w-tid">'+esc(T('Melyik verseny?','Ktorý turnaj?'))+'</label><select id="w-tid">'+opts+'</select></div>'
       + '<div class="field"><label for="w-code">'+esc(T('Azonosító (rövid kód)','Identifikačné číslo (krátky kód)'))+'</label><input id="w-code" inputmode="numeric" autocomplete="off" placeholder="43"></div>'
+      + '<div class="field"><label for="w-name">'+esc(T('Név (ugyanaz, amivel jelentkezett)','Meno (to isté, ako pri prihláške)'))+'</label><input id="w-name" autocomplete="off" placeholder="'+esc(T('Vezetéknév és keresztnév','Priezvisko a meno'))+'"></div>'
       + '<p class="meta" style="margin:-.3rem 0 .6rem">'+esc(T('A rövid kód a név melletti sorszám. Ha csak a kártyán lévő hosszú számot tudja, azt is beírhatja.',
                                                               'Krátky kód je poradové číslo pri mene. Ak poznáte len dlhé číslo z karty, môžete zadať aj to.'))+'</p>'
       + '<button type="button" class="btn danger" onclick="MUB.withdrawByCode()" id="w-btn">'+esc(T('Jelentkezés visszavonása','Zrušiť prihlášku'))+'</button>'
       + '</div></details>';
   }
+  /* Név összehasonlításhoz: ékezet nélkül, kisbetűvel, szóközök nélkül. */
+  function normNameKey(s){
+    return String(s == null ? '' : s).replace(/\s+/g, '').toLowerCase()
+      .normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  }
   function withdrawByCode(){
     var tidEl = document.getElementById('w-tid');
     var codeEl = document.getElementById('w-code');
+    var nameEl = document.getElementById('w-name');
     var tid = tidEl ? tidEl.value : '';
     var q = String(codeEl ? codeEl.value : '').replace(/\s+/g, '');
-    if(!tid || !q){
-      alert(T('Válassza ki a versenyt, és írja be az azonosító számot.','Vyberte turnaj a zadajte identifikačné číslo.'));
+    var nevQ = String(nameEl ? nameEl.value : '').replace(/\s+/g, ' ').trim();
+    if(!tid || !q || !nevQ){
+      alert(T('Válassza ki a versenyt, és írja be az azonosítót ÉS a nevet is.','Vyberte turnaj a zadajte ID AJ meno.'));
       return;
     }
     var btn = document.getElementById('w-btn');
@@ -4980,16 +4990,17 @@ try{ db = logWrapDb(db); }catch(e){ /* régi böngésző: marad a naplózás né
         var v = d.data() || {};
         var code = shortCodeOf(String(v.code||'').replace(/\s+/g, ''));
         var name = String(v.name||'').trim();
-        var nameKey = name.toLowerCase().replace(/\s+/g, '');
-        if((code && code === shortCodeOf(q)) || (nameKey && nameKey === q.toLowerCase())) hits.push({ id: d.id, name: name });
+        var nameKey = normNameKey(name);
+        var nkQ = normNameKey(nevQ);
+        if(code && code === shortCodeOf(q) && nameKey && (nameKey === nkQ || nameKey.indexOf(nkQ) >= 0 || nkQ.indexOf(nameKey) >= 0)) hits.push({ id: d.id, name: name });
       });
       if(!hits.length){
         done();
-        alert(T('Ezen a versenyen nem találok ilyen azonosító számot vagy nevet. Ellenőrizze, hogy jó versenyt választott-e ki.','Na tomto turnaji sa takéto identifikačné číslo alebo meno nenašlo. Skontrolujte, či ste vybrali správny turnaj.'));
+        alert(T('Ezen a versenyen nem találok ilyen azonosítót EZZEL a névvel. Ellenőrizze a versenyt, az azonosítót és a nevet.','Na tomto turnaji sa takéto identifikačné číslo alebo meno nenašlo. Skontrolujte, či ste vybrali správny turnaj.'));
         return;
       }
       var list = hits.map(function(h){ return '• ' + h.name; }).join('\n');
-      if(!confirm(T('Ezt a jelentkezést törlöm:','Túto prihlášku zmažem:') + '\n\n' + list + '\n\n' + T('Biztos?','Naozaj?'))){ done(); return; }
+      if(!confirm(T('Visszavonom ezt a jelentkezést:','Zruším túto prihlášku:') + '\n\n' + list + '\n\n' + T('Csak akkor folytassa, ha ez a személy valóban nem tud jönni.','Pokračujte len vtedy, ak táto osoba naozaj nemôže prísť.'))){ done(); return; }
       /* Nem töröljük (azt a szabályok anonim módon nem engedik), hanem
          „visszavonva” jelölést teszünk rá — a listákból így eltűnik. */
       var okN = 0, hiba = null;
@@ -5190,6 +5201,7 @@ try{ db = logWrapDb(db); }catch(e){ /* régi böngésző: marad a naplózás né
                                                 'Zadajte svoj krátky identifikačný kód (poradové číslo pri mene) — meno doplníme automaticky. Dobré je aj dlhé číslo z karty: krátky kód z neho zistíme. Ak neviete ani jedno, začnite písať meno: po výbere zo zoznamu doplníme aj identifikáciu.'))+'</p>'
         + '<div class="field"><label for="f-name">'+esc(T('Név','Meno'))+'</label><input id="f-name" list="reg-name-suggest" required autocomplete="name" placeholder="'+esc(T('Vezetéknév és keresztnév','Priezvisko a meno'))+'" oninput="MUB.lookupName(this.value)"></div>'
         + '<p id="f-name-hint" class="meta" hidden></p>'
+        + '<div id="reg-dup" class="banner duptaken" role="alert" hidden></div>'
         + '<p class="chosenline">'+esc(T('Jelentkezés ide: ','Prihláška na: '))+'<strong>'+esc(regChosenLabel)+'</strong></p>'
         + '<button class="btn" type="submit" id="submit-btn">'+esc(T('Jelentkezés elküldése','Odoslať prihlášku'))+'</button>'
         + '</form>';
@@ -5331,6 +5343,15 @@ try{ db = logWrapDb(db); }catch(e){ /* régi böngésző: marad a naplózás né
   }
   /* Ki használja már ezt az azonosítót ezen a versenyen? (más név = ütközés) */
   /* Kis figyelmeztetés a mező alatt, ha az azonosító már foglalt ezen a versenyen. */
+  /* „Már be van jelentkezve” — a jelentkezési űrlapon, gomb a saját listához. */
+  function showRegDup(title, text){
+    var box = document.getElementById('reg-dup');
+    if(!box) return;
+    box.hidden = false;
+    box.innerHTML = '<strong>' + esc(title) + '</strong><br>' + esc(text)
+      + '<div style="margin-top:.6rem"><a class="btn sm" href="#jelentkezesaim">' + esc(T('Az én jelentkezéseim','Moje prihlášky')) + '</a></div>';
+    if(box.scrollIntoView) box.scrollIntoView({ block: 'center' });
+  }
   function codeTakenHint(code){
     var hint = document.getElementById('f-code-hint');
     if(!hint) return;
@@ -5459,6 +5480,10 @@ try{ db = logWrapDb(db); }catch(e){ /* régi böngésző: marad a naplózás né
     function reset(){
       btn.disabled = false; btn.textContent = T('Jelentkezés elküldése','Odoslať prihlášku');
     }
+    /* Ha egyszer elutasítottuk (foglalt kód, kétszeri jelentkezés, megtelt),
+       NE engedjük be a végén a hibakezelés miatt. */
+    var elutasitva = false;
+    function elutasit(){ elutasitva = true; reset(); }
     function doAdd(){
       db.collection('registrations').add({
         tournamentId: selectedTid,
@@ -5503,18 +5528,24 @@ try{ db = logWrapDb(db); }catch(e){ /* régi böngésző: marad a naplózás né
           + T('Két különböző embernek nem lehet ugyanaz az azonosítója. Ha Ön az, akié ez az azonosító, akkor a névnél elírás van; ha nem, kérjen másik azonosítót a szervezőtől.',
               'Dvaja rôzni ľudia nemôžu mať rovnaké identifikačné číslo. Ak ste to vy, komu patrí, pri mene je chyba; ak nie, požiadajte organizátora o iné číslo.')
           + ' ' + T('Biztosan így küldi be?','Naozaj to chcete odoslať?'));
-        if(!okK){ reset(); return; }
+        if(!okK){ elutasit(); return; }
       }
+      /* Egy ember egy versenyre csak EGYSZER jelentkezhet: a másodikat nem engedjük. */
       if(dup){
-        var ok = confirm((dupNev ? ('(' + dupNev + ') – ') : '') + T('Ez a név már szerepel a jelentkezők között. Ha Ön az, nem kell újra jelentkeznie. Biztosan beküldi még egyszer?',
-                           'Toto meno sa už nachádza medzi prihlásenými. Ak ste to vy, nemusíte sa prihlasovať znova. Naozaj to chcete odoslať ešte raz?'));
-        if(!ok){ reset(); return; }
+        elutasit();
+        var dl = T('Már be van jelentkezve!','Už ste prihlásený!');
+        var dupTxt = T('Ez a név már szerepel a jelentkezők között ezen a versenyen','Toto meno sa už nachádza medzi prihlásenými na tomto turnaji')
+          + (dupNev ? ' (' + dupNev + ')' : '') + '. '
+          + T('Egy ember egy versenyre csak egyszer jelentkezhet, ezért a másodikat nem küldtük be. A jelentkezését az „Az én jelentkezéseim” fülön tudja megnézni, és ha mégsem szeretne jönni, ott visszavonhatja.',
+              'Jeden človek sa môže prihlásiť na turnaj len raz, preto sme druhú prihlášku neodoslali. Svoju prihlášku nájdete na karte „Moje prihlášky” a ak nechcete prísť, môžete ju tam zrušiť.');
+        showRegDup(dl, dupTxt);
+        return;
       }
       /* Védelem: a kiválasztott verseny létezzen, és legyen nyitva. */
       loadTournaments(function(ts){
         var t = ts.filter(function(x){ return x.id === selectedTid; })[0];
         if(!t || !regOpenNow(t)){
-          reset();
+          elutasit();
           alert(T('A kiválasztott verseny nem található, vagy már lezárult a jelentkezés. Kérjük, válassza ki újra a versenyt.',
                   'Vybraný turnaj sa nenašiel alebo je prihlasovanie už uzavreté. Vyberte turnaj znova.'));
           renderRegister(document.getElementById('view'));
@@ -5523,7 +5554,7 @@ try{ db = logWrapDb(db); }catch(e){ /* régi böngésző: marad a naplózás né
         /* Megtelt-e a verseny? (A létszámot az adatbázisból számoljuk.) */
         var cap = tourCapacity(t);
         if(cap && already >= cap){
-          reset();
+          elutasit();
           alert(T('Ez a verseny már megtelt (','Tento turnaj je už naplnený (') + already + ' / ' + cap + T('). Kérjük, válasszon másik versenyt, vagy szóljon a szervezőnek.',
                   '). Vyberte iný turnaj alebo sa obráťte na organizátora.'));
           renderRegister(document.getElementById('view'));
@@ -5531,7 +5562,7 @@ try{ db = logWrapDb(db); }catch(e){ /* régi böngésző: marad a naplózás né
         }
         doAdd();
       });
-    }).catch(function(){ doAdd(); });
+    }).catch(function(){ if(!elutasitva) doAdd(); });
   }
   function cancelRegistration(){
     if(!lastRegId){
@@ -5673,12 +5704,13 @@ try{ db = logWrapDb(db); }catch(e){ /* régi böngésző: marad a naplózás né
             + (full ? ' <span class="badge" style="background:var(--danger);color:#fff">'+esc(T('megtelt','naplnené'))+'</span>' : '')
             + ' <span class="meta">'+status+'</span>'
             + '</summary>'
-            + '<div class="table-wrap"><table class="list"><thead><tr><th>#</th><th>'+esc(T('Név','Meno'))+'</th><th>'+esc(T('Azonosító szám','Identifikačné číslo'))+'</th><th class="noprint">'+esc(T('Kijelentkezés','Odhlásenie'))+'</th></tr></thead><tbody>'
+            + '<div class="table-wrap"><table class="list"><thead><tr><th>#</th><th>'+esc(T('Név','Meno'))+'</th><th>'+esc(T('Azonosító szám','Identifikačné číslo'))+'</th></tr></thead><tbody>'
             + mine.map(function(r,i){
-                return '<tr><td class="num">'+(i+1)+'</td><td>'+esc(niceName(r.name))+'</td><td class="num">'+esc(shortCodeOf(r.code))+'</td>'
-                  + '<td class="noprint"><button type="button" class="btn sm secondary withdrawbtn" title="'+esc(T('Kijelentkezés a versenyről','Odhlásenie z turnaja'))+'" onclick="MUB.askWithdrawReg(\''+jsq(r.id)+'\',\''+jsq(r.name)+'\')">'+esc(T('Kijelentkezés','Odhlásenie'))+'</button></td></tr>';
+                return '<tr><td class="num">'+(i+1)+'</td><td>'+esc(niceName(r.name))+'</td><td class="num">'+esc(shortCodeOf(r.code))+'</td></tr>';
               }).join('')
             + '</tbody></table></div>'
+            + '<p class="meta" style="margin:.4rem 0 0">'+esc(T('Ez a lista csak olvasható: más jelentkezését itt nem lehet visszavonni. A sajátját az „Az én jelentkezéseim” fülön (ezen a gépen) vagy az azonosító számával tudja visszavonni.',
+                                                                    'Tento zoznam je len na čítanie: prihlášku iného tu nemožno zrušiť. Svoju zrušíte na karte „Moje prihlášky” (na tomto počítači) alebo pomocou svojho identifikačného čísla.'))+'</p>'
             + '<div class="toolbar noprint" style="margin:.5rem 0 .1rem"><div>'
             + '<button type="button" class="btn sm" onclick="MUB.printAttendancePublic(\''+jsq(t.id)+'\')">🖨 '+esc(T('Jelenléti ív nyomtatása','Vytlačiť prezenčnú listinu'))+'</button>'
             + ' <span class="meta">'+esc(T('A nyomtatás bejelentkezés nélkül is működik.','Tlač funguje aj bez prihlásenia.'))+'</span></div></div>'
