@@ -352,6 +352,12 @@
   .whobox>summary::after{content:'▾'; margin-left:auto}
   .whobox[open]>summary::after{content:'▴'}
   .whobox>summary:hover{background:var(--accent-soft)}
+  .whogroup{font-weight:700; font-size:1.02rem; color:var(--ink-soft); letter-spacing:.02em; text-transform:uppercase; margin:1.4rem 0 .6rem}
+  .whobox.whonext{border-color:var(--accent); box-shadow:0 0 0 2px var(--accent-soft) inset}
+  .whobox.whofocus{outline:3px solid var(--accent); outline-offset:2px}
+  .whonextmark{display:inline-block; background:var(--accent); color:#fff; font-size:.76rem; font-weight:800;
+    padding:.12rem .45rem; border-radius:999px; letter-spacing:.04em; vertical-align:middle}
+  .codewarn{color:var(--danger); font-weight:700; margin:.3rem 0 .6rem}
   .whobox[open]>summary{border-bottom:1px solid var(--border)}
   .whobox .table-wrap{padding:.2rem .7rem .7rem}
   .whobody{padding:1rem 1.1rem}
@@ -848,7 +854,7 @@ try{ db = logWrapDb(db); }catch(e){ /* régi böngésző: marad a naplózás né
 
   /* A weblap változatának száma. Minden feltöltésnél eggyel feljebb lép,
      így egy pillantással látszik, hogy a frissítés megérkezett-e (Ctrl+F5 után). */
-  var BUILD = 106;
+  var BUILD = 108;
   var BUILD_DATE = '2026-11-15';
 
   /* A régi weblap (Google Sites) címe — a láblécben és a galéria súgójában is ez szerepel. */
@@ -1531,9 +1537,26 @@ try{ db = logWrapDb(db); }catch(e){ /* régi böngésző: marad a naplózás né
   function loadRegistrations(cb){
     if(CACHE.registrations) return cb(CACHE.registrations);
     db.collection('registrations').get().then(function(snap){
-      var arr = []; snap.forEach(function(d){ arr.push(Object.assign({id:d.id}, d.data())); });
+      var arr = []; snap.forEach(function(d){
+        var o = Object.assign({id:d.id}, d.data());
+        /* a visszavont jelentkezés nem számít (a bejegyzés megmarad a naplóhoz) */
+        if(o.withdrawn === true) return;
+        arr.push(o);
+      });
       CACHE.registrations = arr; cb(arr);
     }).catch(function(e){ loadError(T('jelentkezés','prihlášky'), e); cb([]); });
+  }
+  /* A jelentkezés visszavonása: nem töröljük, hanem megjelöljük (a Firestore-szabályok
+     a törlést csak belépve engedik — ezért jött korábban az angol hiba). */
+  function withdrawRegDoc(id, cb){
+    var p = db.collection('registrations').doc(id);
+    var data = { withdrawn: true, withdrawnTs: firebase.firestore.FieldValue.serverTimestamp() };
+    var pr = (p.update ? p.update(data) : p.set(data, {merge:true}));
+    pr.then(function(){ if(cb) cb(true); }).catch(function(err){
+      /* ha az update nem megy (pl. hiányzó mező), próbáljuk merge-dzsel */
+      p.set(data, {merge:true}).then(function(){ if(cb) cb(true); })
+        .catch(function(){ if(cb) cb(false, err); });
+    });
   }
   function countByTid(regs){
     var m = {};
@@ -2073,6 +2096,7 @@ try{ db = logWrapDb(db); }catch(e){ /* régi böngésző: marad a naplózás né
       + infoList(t)
       + regCountLine(t)
       + (t.date < todayISO() ? '<div style="margin-top:.5rem"><a href="#eredmenyek">'+esc(T('Eredmények a szezonhoz →','Výsledky sezóny →'))+'</a></div>' : '')
+      + '<div style="margin-top:.35rem"><a href="#jelentkezok" onclick="MUB.openWhoFor(\''+jsq(String(t.id))+'\');return false;">'+esc(T('kik jelentkeztek?','kto sa prihlásil?'))+'</a></div>'
       + (t.registrationOpen ? regDeadlineNote(t) : '')
       + (tourFull(t) ? '<div class="fullmark">'+esc(T('Ez a verseny már megtelt.','Tento turnaj je už naplnený.'))+'</div>' : '')
       + (regAllowed(t) ? '<div style="margin-top:.6rem"><a class="btn sm" href="#jelentkezes">'+esc(T('Jelentkezés','Prihlásenie'))+'</a></div>' : '')
@@ -2315,7 +2339,7 @@ try{ db = logWrapDb(db); }catch(e){ /* régi böngésző: marad a naplózás né
               + '<div class="nextup__date num">'+fmtDate(next.date)+' · '+esc(next.time_start||'8:30')+'–'+esc(next.time_end||'15:30')+'</div>'
               + infoList(next)
               + regCountLine(next)
-              + ' <a href="#jelentkezok">'+esc(T('kik jelentkeztek már?','kto sa už prihlásil?'))+'</a>'
+              + ' <a href="#jelentkezok" onclick="MUB.openWhoFor(\''+jsq(String(next.id))+'\');return false;">'+esc(T('kik jelentkeztek már?','kto sa už prihlásil?'))+'</a>'
       + (eloMa(next) ? '<div style="margin-top:.7rem"><a class="elo-jelzo" href="#elo" onclick="MUB.eloMutat(\''+esc(String(next.id))+'\');return false;">'
           + '<span class="elo-pont"></span>'+esc(T('ÉLŐ EREDMÉNY','ŽIVÝ VÝSLEDOK'))+'</a></div>' : '')
               + (when ? '<div class="nextup__count">'+esc(when)+'</div>' : '')
@@ -5011,14 +5035,18 @@ try{ db = logWrapDb(db); }catch(e){ /* régi böngésző: marad a naplózás né
     var b = document.getElementById('wdc');
     if(b) b.hidden = true;
     if(document.body && document.body.classList) document.body.classList.remove('modal-on');
-    db.collection('registrations').doc(id).delete().then(function(){
+    withdrawRegDoc(id, function(ok, err){
+      if(!ok){
+        alert(T('Nem sikerült kijelentkeztetni. Kérjük, próbálja meg újra, vagy szóljon a szervezőnek.','Odhlásenie sa nepodarilo. Skúste znova alebo sa obráťte na organizátora.')
+          + (err ? ' (' + (err.code || err.message) + ')' : ''));
+        return;
+      }
       removeMyReg(id, '', '');
       invalidate('registrations');
+      CACHE.registrations = null;
       /* Maradjunk ugyanazon az oldalon, ahonnan a kijelentkezés indult. */
       if(currentRoute() === 'jelentkezesaim') renderRegPage('my');
-      else renderRegPage('who');
-    }).catch(function(err){
-      alert(T('Nem sikerült törölni: ','Nepodarilo sa zmazať: ') + err.message);
+      else fillRegistrations();
     });
   }
   /* Régi néven is elérhető, de már csak a megerősítő ablakot nyitja ki. */
@@ -5141,6 +5169,7 @@ try{ db = logWrapDb(db); }catch(e){ /* régi böngésző: marad a naplózás né
         + '</select></div>'
         + '<p class="chosenline">'+esc(T('Jelentkezik: ','Prihlasujete sa na: '))+'<strong>'+esc(regChosenLabel)+'</strong></p>'
         + '<div class="field"><label for="f-code">'+esc(T('Azonosító (rövid kód)','Identifikačné číslo (krátky kód)'))+'</label><input id="f-code" inputmode="numeric" autocomplete="off" placeholder="43" oninput="MUB.lookupCode(this.value)"></div>'
+        + '<p id="f-code-hint" class="meta codewarn" hidden></p>'
         + '<p class="meta hintline">'+esc(T('A jelentkezés a verseny napján a kezdés időpontjáig tart (alapból 8:30), utána magától lezárul.','Prihlasovanie trvá do času začiatku turnaja (štandardne 8:30), potom sa automaticky uzavrie.'))+'</p>'
         + '<p class="meta hintline">'+esc(T('Írja be a rövid azonosítóját (a neve melletti sorszámot) — a nevét magától kitöltjük. A kártyán lévő hosszú szám is jó: abból is megkeressük a rövid kódot. Ha egyiket sem tudja, kezdje el írni a nevét: a listából kiválasztva az azonosítót is kitöltjük.',
                                                 'Zadajte svoj krátky identifikačný kód (poradové číslo pri mene) — meno doplníme automaticky. Dobré je aj dlhé číslo z karty: krátky kód z neho zistíme. Ak neviete ani jedno, začnite písať meno: po výbere zo zoznamu doplníme aj identifikáciu.'))+'</p>'
@@ -5229,6 +5258,35 @@ try{ db = logWrapDb(db); }catch(e){ /* régi böngésző: marad a naplózás né
     return (best && bestS >= 0.9 && bestS - second >= 0.05) ? best : null;
   }
   /* A jelentkező elkezdi írni a nevét → ha ismert, az azonosítóját is kitöltjük. */
+  /* Szigorú párkeresés: a VEZETÉKNÉV és a KERESZTNÉV is egyezzen, különben a
+     testvérek megkapnák egymás azonosítóját. */
+  function findPlayerStrict(players, text){
+    var raw = String(text == null ? '' : text).trim();
+    if(!raw) return null;
+    var list = (players || []).filter(function(p){ return p && p.name; });
+    var q = deacc(raw);
+    var hit = list.filter(function(p){ return deacc(p.name) === q; })[0];
+    if(hit) return hit;
+    var pa = parsePName(raw);
+    if(!pa.surname || !pa.canon || !pa.canon.length) return null;
+    var best = null, bestS = 0;
+    list.forEach(function(p){
+      var pb = parsePName(p.name);
+      if(!pb.surname || !pb.canon || !pb.canon.length) return;
+      if(surSkeleton(pa.surname) !== surSkeleton(pb.surname)) return;   /* más vezetéknév */
+      /* a keresztneveknek egyezniük kell (becenév/írásmód megengedve) */
+      var ok = pa.canon.some(function(x){ return pb.canon.indexOf(x) >= 0; });
+      if(!ok){
+        var s = 0;
+        pa.canon.forEach(function(x){ pb.canon.forEach(function(y){ var t = textSim(x, y); if(t > s) s = t; }); });
+        if(s < 0.8) return;
+        ok = true;
+        if(s > bestS){ bestS = s; }
+      } else if(bestS < 1){ bestS = 1; }
+      if(!best) best = p;
+    });
+    return best;
+  }
   function lookupName(v){
     var codeEl = document.getElementById('f-code');
     var nameEl = document.getElementById('f-name');
@@ -5237,13 +5295,14 @@ try{ db = logWrapDb(db); }catch(e){ /* régi böngésző: marad a naplózás né
     var q = String(v == null ? '' : v).trim();
     if(q.length < 3) return;
     loadAllPlayers(function(players){
-      var m = findPlayerByText(players, q);
+      var m = findPlayerStrict(players, q);
       var id = m ? shortCodeOf(String(m.code || m.nfcCode || '')) : '';
       if(m && id){
         var cur = String(codeEl.value || '').trim();
         if(!cur || codeEl.getAttribute('data-auto') === '1'){
           codeEl.value = id;
           if(codeEl.setAttribute) codeEl.setAttribute('data-auto', '1');
+          codeTakenHint(id);
         }
         if(hint){
           hint.hidden = false;
@@ -5254,6 +5313,36 @@ try{ db = logWrapDb(db); }catch(e){ /* régi böngésző: marad a naplózás né
         hint.textContent = T('Ezt a nevet nem találom a nyilvántartásban — írja be a kártyáján lévő azonosítót is, vagy szóljon a szervezőnek.','Toto meno sa v evidencii nenašlo — zadajte aj identifikačné číslo z karty alebo sa obráťte na organizátora.');
       }
     });
+  }
+  /* Ki használja már ezt az azonosítót ezen a versenyen? (más név = ütközés) */
+  /* Kis figyelmeztetés a mező alatt, ha az azonosító már foglalt ezen a versenyen. */
+  function codeTakenHint(code){
+    var hint = document.getElementById('f-code-hint');
+    if(!hint) return;
+    var c = String(shortCodeOf(String(code == null ? '' : code))).trim();
+    if(!c || !selectedTid){ hint.hidden = true; hint.textContent = ''; return; }
+    var nameEl = document.getElementById('f-name');
+    var other = codeTakenBy(c, selectedTid, nameEl ? nameEl.value : '');
+    if(other){
+      hint.hidden = false;
+      hint.innerHTML = '⚠ ' + esc(T('Ezen a versenyen ez az azonosító már foglalt: ','Na tomto turnaji je toto ID už obsadené: '))
+        + '<strong>' + esc(other) + '</strong>. '
+        + esc(T('Ha nem Ön az, kérjen másik azonosítót a szervezőtől.','Ak to nie ste vy, požiadajte organizátora o iné číslo.'));
+    } else { hint.hidden = true; hint.textContent = ''; }
+  }
+  function codeTakenBy(code, tid, name){
+    var c = String(shortCodeOf(String(code == null ? '' : code))).trim();
+    if(!c || !tid) return null;
+    var regs = CACHE.registrations || [];
+    var mine = String(name || '').replace(/\s+/g, ' ').trim().toLowerCase();
+    for(var i = 0; i < regs.length; i++){
+      var r = regs[i];
+      if(String(r.tournamentId) !== String(tid)) continue;
+      if(String(shortCodeOf(String(r.code == null ? '' : r.code))).trim() !== c) continue;
+      var other = String(r.name || '').replace(/\s+/g, ' ').trim().toLowerCase();
+      if(other !== mine) return String(r.name || '');
+    }
+    return null;
   }
   function selectTournament(id){ selectedTid = id; renderRegister(document.getElementById('view')); }
   function lookupCode(code){
@@ -5382,12 +5471,25 @@ try{ db = logWrapDb(db); }catch(e){ /* régi böngésző: marad a naplózás né
           .normalize('NFD').replace(/[\u0300-\u036f]/g, '');
       }
       var nameK = egyszerus(name);
+      var kodFoglalt = '';
       snap.forEach(function(d){
         var o = d.data() || {};
         already++;
         if(egyszerus(o.name) === nameK){ dup = true; dupNev = String(o.name || ''); }
-        if(code && String(o.code || '') === String(code)){ dup = true; dupNev = String(o.name || ''); }
+        if(code && String(shortCodeOf(String(o.code || ''))) === String(code)){
+          if(egyszerus(o.name) !== nameK && !kodFoglalt) kodFoglalt = String(o.name || '');
+          else { dup = true; dupNev = String(o.name || ''); }
+        }
       });
+      /* Két különböző embernek nem lehet ugyanaz az azonosítója egy versenyen. */
+      if(kodFoglalt){
+        var okK = confirm(T('FIGYELEM: ezen a versenyen a(z) ','POZOR: na tomto turnaji je ID ')
+          + code + T(' azonosító már foglalt: ',' už obsadené: ') + kodFoglalt + '. '
+          + T('Két különböző embernek nem lehet ugyanaz az azonosítója. Ha Ön az, akié ez az azonosító, akkor a névnél elírás van; ha nem, kérjen másik azonosítót a szervezőtől.',
+              'Dvaja rôzni ľudia nemôžu mať rovnaké identifikačné číslo. Ak ste to vy, komu patrí, pri mene je chyba; ak nie, požiadajte organizátora o iné číslo.')
+          + ' ' + T('Biztosan így küldi be?','Naozaj to chcete odoslať?'));
+        if(!okK){ reset(); return; }
+      }
       if(dup){
         var ok = confirm((dupNev ? ('(' + dupNev + ') – ') : '') + T('Ez a név már szerepel a jelentkezők között. Ha Ön az, nem kell újra jelentkeznie. Biztosan beküldi még egyszer?',
                            'Toto meno sa už nachádza medzi prihlásenými. Ak ste to vy, nemusíte sa prihlasovať znova. Naozaj to chcete odoslať ešte raz?'));
@@ -5423,15 +5525,19 @@ try{ db = logWrapDb(db); }catch(e){ /* régi böngésző: marad a naplózás né
     }
     var btn = document.getElementById('cancel-reg-btn');
     if(btn) btn.disabled = true;
-    db.collection('registrations').doc(lastRegId).delete().then(function(){
+    withdrawRegDoc(lastRegId, function(ok, err){
+      if(!ok){
+        if(btn) btn.disabled = false;
+        alert(T('Nem sikerült visszavonni. Kérjük, próbálja meg újra, vagy szóljon a szervezőnek.','Zrušenie sa nepodarilo. Skúste znova alebo sa obráťte na organizátora.')
+          + (err ? ' (' + (err.code || err.message) + ')' : ''));
+        return;
+      }
       removeMyReg(lastRegId, selectedTid, '');
       lastRegId = null; clearLastReg();
       invalidate('registrations');
+      CACHE.registrations = null;
       alert(T('A jelentkezését visszavontuk.','Vašu prihlášku sme zrušili.'));
       resetRegForm();
-    }).catch(function(err){
-      if(btn) btn.disabled = false;
-      alert(T('Nem sikerült visszavonni: ','Nepodarilo sa zrušiť: ') + err.message);
     });
   }
   function resetRegForm(){ renderRegister(document.getElementById('view')); }
@@ -5514,6 +5620,7 @@ try{ db = logWrapDb(db); }catch(e){ /* régi böngésző: marad a naplózás né
       loadRegistrations(function(regs){
         var box = document.getElementById('who-body');
         if(!box) return;
+        var focusId = String(whoFocusTid || '');   /* ezt a versenyt kell kinyitni */
         var counts = countByTid(regs);
         var sorted = ts.slice().sort(byDateAsc);
         var html = '<p class="meta">'+esc(T('Itt látszik, ki jelentkezett már az egyes versenyekre.','Tu vidno, kto sa už prihlásil na jednotlivé turnaje.'))+'</p>';
@@ -5521,28 +5628,36 @@ try{ db = logWrapDb(db); }catch(e){ /* régi böngésző: marad a naplózás né
           box.innerHTML = html + '<p class="meta">'+esc(T('Még nincs felvett verseny.','Zatiaľ žiadny turnaj.'))+'</p>';
           return;
         }
-        html += '<div class="table-wrap"><table class="list"><thead><tr><th>'+esc(T('Verseny','Turnaj'))+'</th><th>'+esc(T('Dátum','Dátum'))+'</th><th>'+esc(T('Jelentkezők','Prihlásení'))+'</th><th>'+esc(T('Állapot','Stav'))+'</th></tr></thead><tbody>'
-          + sorted.map(function(t){
-              return '<tr><td>'+esc(T(t.location_hu,t.location_sk))+tagBadge(t.tag)+'</td>'
-                + '<td class="num">'+esc(t.date||'')+'</td>'
-                + '<td class="num"><strong>'+(counts[t.id]||0)+'</strong>'+(tourCapacity(t) ? ' / '+tourCapacity(t) : '')
-                  + (tourFull(t) ? '<div class="meta" style="color:var(--danger);font-weight:700">'+esc(T('megtelt','naplnené'))+'</div>' : '')+'</td>'
-                + '<td>'+(regOpenNow(t) ? '<span class="openmark">'+esc(T('nyitva','otvorené'))+'</span>' : esc(T('zárva','zatvorené')))+'</td></tr>';
-            }).join('')
-          + '</tbody></table></div>';
-        var withRegs = sorted.filter(function(t){ return (counts[t.id]||0) > 0; }).sort(byDateDesc);
+        /* Sorrend: a KÖVETKEZŐ verseny legfelül (nyitva), utána a többi jövőbeli
+           dátum szerint, végül az ELMÚLT versenyek — ezek összecsukva. */
+        var ma = todayISO();
+        var jovo = sorted.filter(function(t){ return String(t.date || '') >= ma; }).sort(byDateAsc);
+        var mult = sorted.filter(function(t){ return String(t.date || '') < ma; }).sort(byDateDesc);
+        var nextT = jovo[0] || null;
+        var tobbi = jovo.slice(1);
         html += '<h2 style="margin:1.7rem 0 .7rem">'+esc(T('Ki jelentkezett?','Kto sa prihlásil?'))+'</h2>';
-        if(!withRegs.length){
-          html += '<p class="meta">'+esc(T('Még senki nem jelentkezett egyetlen versenyre sem.','Zatiaľ sa nikto neprihlásil na žiadny turnaj.'))+'</p>';
+        if(!jovo.length && !mult.length){
+          html += '<p class="meta">'+esc(T('Még nincs felvett verseny.','Zatiaľ žiadny turnaj.'))+'</p>';
         }
-        html += withRegs.map(function(t){
+        function whoBox(t, forceOpen, isNext){
           var mine = regs.filter(function(r){ return String(r.tournamentId) === String(t.id); });
           mine.sort(function(a,b){ return String(a.name||'').localeCompare(String(b.name||''), 'hu'); });
-          return '<details class="whobox"'+(regOpenNow(t)?' open':'')+'>'
-            + '<summary>'+esc(T(t.location_hu,t.location_sk))
+          var cap = tourCapacity(t), full = tourFull(t);
+          var status = regOpenNow(t)
+            ? '<span class="openmark">'+esc(T('nyitva','otvorené'))+'</span>'
+            : esc(T('zárva','zatvorené'));
+          var num = mine.length + (cap ? ' / ' + cap : '');
+          var isFocus = (focusId && String(t.id) === focusId);
+          return '<details class="whobox'+(isNext ? ' whonext' : '')+(isFocus ? ' whofocus' : '')+'" id="whobox-'+esc(t.id)+'"'+((forceOpen || isFocus) ? ' open' : '')+'>'
+            + '<summary>'
+            + (isNext ? '<span class="whonextmark">'+esc(T('KÖVETKEZŐ','NASLEDUJÚCI'))+'</span> ' : '')
+            + esc(T(t.location_hu,t.location_sk))
             + '<span class="meta num">'+esc(t.date||'')+'</span>'
             + tagBadge(t.tag)
-            + '<span class="badge">'+mine.length+' '+esc(T('jelentkező','prihlásených'))+'</span></summary>'
+            + '<span class="badge">'+num+' '+esc(T('jelentkező','prihlásených'))+'</span>'
+            + (full ? ' <span class="badge" style="background:var(--danger);color:#fff">'+esc(T('megtelt','naplnené'))+'</span>' : '')
+            + ' <span class="meta">'+status+'</span>'
+            + '</summary>'
             + '<div class="table-wrap"><table class="list"><thead><tr><th>#</th><th>'+esc(T('Név','Meno'))+'</th><th>'+esc(T('Azonosító szám','Identifikačné číslo'))+'</th><th class="noprint">'+esc(T('Kijelentkezés','Odhlásenie'))+'</th></tr></thead><tbody>'
             + mine.map(function(r,i){
                 return '<tr><td class="num">'+(i+1)+'</td><td>'+esc(niceName(r.name))+'</td><td class="num">'+esc(shortCodeOf(r.code))+'</td>'
@@ -5553,11 +5668,40 @@ try{ db = logWrapDb(db); }catch(e){ /* régi böngésző: marad a naplózás né
             + '<button type="button" class="btn sm" onclick="MUB.printAttendancePublic(\''+jsq(t.id)+'\')">🖨 '+esc(T('Jelenléti ív nyomtatása','Vytlačiť prezenčnú listinu'))+'</button>'
             + ' <span class="meta">'+esc(T('A nyomtatás bejelentkezés nélkül is működik.','Tlač funguje aj bez prihlásenia.'))+'</span></div></div>'
             + '</details>';
-        }).join('');
+        }
+        if(nextT) html += '<div class="whogroup">'+esc(T('Következő verseny','Najbližší turnaj'))+'</div>' + whoBox(nextT, true, true);
+        if(tobbi.length){
+          html += '<div class="whogroup">'+esc(T('További versenyek','Ďalšie turnaje'))+'</div>'
+            + tobbi.map(function(t){ return whoBox(t, true, false); }).join('');
+        }
+        if(mult.length){
+          html += '<div class="whogroup">'+esc(T('Elmúlt versenyek (kattintson a kinyitáshoz)','Minulé turnaje (kliknutím otvoríte)'))+'</div>'
+            + mult.map(function(t){ return whoBox(t, false, false); }).join('');
+        }
         html += withdrawConfirmHtml();
         box.innerHTML = html;
+        /* Ha a főoldalról egy adott versenyre kattintottak: görgessünk oda
+           (a doboz már `open` állapotban rajzolódott ki). */
+        if(focusId){
+          whoFocusTid = '';
+          var d = document.getElementById('whobox-' + focusId);
+          if(d){
+            d.open = true;
+            if(d.scrollIntoView) d.scrollIntoView({ block: 'start' });
+            if(d.classList && d.classList.add) d.classList.add('whofocus');
+          }
+        }
       });
     });
+  }
+  /* A főoldalról / versenykártyáról: ennek a versenynek a jelentkezői nyíljanak meg. */
+  var whoFocusTid = '';
+  function openWhoFor(tid){
+    whoFocusTid = String(tid || '');
+    var r = currentRoute();
+    if(r === 'jelentkezok'){ fillRegistrations(); return; }
+    if(location.hash === '#jelentkezok'){ renderRegPage('who'); return; }
+    location.hash = '#jelentkezok';
   }
 
   /* ---------- RULES / FOOTER (static bilingual content) ---------- */
@@ -10376,6 +10520,7 @@ A pénz a játék alatt lehet oszlopokban, de az utolsó játék előtt a tulajd
     withdrawByCode: withdrawByCode, deleteRegPublic: deleteRegPublic, adminDeleteReg: adminDeleteReg, printAttendance: printAttendance, printAttendancePublic: printAttendancePublic,
     saveRules: saveRules, resetRulesToDefault: resetRulesToDefault,
     askWithdrawReg: askWithdrawReg, cancelWithdrawReg: cancelWithdrawReg, confirmWithdrawReg: confirmWithdrawReg,
+    openWhoFor: openWhoFor, codeTakenHint: codeTakenHint, withdrawRegDoc: withdrawRegDoc,
     findMyRegs: findMyRegs, forgetMyReg: forgetMyReg, installApp: installApp,
     setResSeason: setResSeason, setResPlayer: setResPlayer, openPlayerCard: openPlayerCard, closePlayerCard: closePlayerCard, setImpSeason: setImpSeason,
     importResultsLink: importResultsLink, importResultsPaste: importResultsPaste,
