@@ -606,7 +606,7 @@
         '</div>';
     }
 
-    if (!a.beall.kezdesKesz && S.valasztoLista === undefined && global.fetch && !S.valasztoFolyik) {
+    if (S.valasztoLista === undefined && global.fetch && !S.valasztoFolyik) {
       S.valasztoFolyik = true;
       versenyValaszto(function (h, lista) {
         S.valasztoFolyik = false;
@@ -615,13 +615,18 @@
         render();
       });
     }
-    var valasztoKartya = (!a.beall.kezdesKesz)
-      ? '<div class="kartya-blokk kezdo-kartya">' +
+    /* A versenyválasztó MINDIG elérhető: új versenynél nyitva, futó versenynél
+       lenyitható – így menet közben is át lehet állni a helyes versenyre. */
+    var valasztoKartya = a.beall.kezdesKesz
+      ? '<details class="kartya-blokk kezdo-kartya" open><summary><b>' + esc(sz('valaszto_cim')) + '</b></summary>' +
+          '<p class="sugo">' + esc(sz('valaszto_sugo')) + '</p>' +
+          versenyValasztoHtml() +
+        '</details>'
+      : '<div class="kartya-blokk kezdo-kartya">' +
           '<h2>' + esc(sz('valaszto_cim')) + '</h2>' +
           '<p class="sugo">' + esc(sz('valaszto_sugo')) + '</p>' +
           versenyValasztoHtml() +
-        '</div>'
-      : '';
+        '</div>';
     return '' +
       valasztoKartya + importKartya + kezdoKartya +
       (a.beall.kezdesKesz ? weblapJelentkezokKartya() : '') +
@@ -4294,6 +4299,10 @@
       b.datum = vt.datum || b.datum;
       b.weblapVerseny = vtid;
       b.weblapJelentkezok = [];           /* a régi verseny listája törlődik */
+      if ((S.allapot.korok || []).length) {
+        S.uzenetTipus = 'figyelem';
+        S.uzenet = sz('valaszto_verseny_alatt');
+      }
       mentes();
       S.valasztoKivalasztva = vtid;
       S.uzene = '';
@@ -4658,7 +4667,7 @@
   V._csipog = function () { return csipog(); };
 V._torzsValtozott = function () { return S.torzsValtozott || []; };
   V._torzsToroltek = function () { return S.torzsToroltek || []; };
-  V.VERZIO = '2.04';
+  V.VERZIO = '2.05';
   V._excelSorok = function () { return excelSorok(); };
   V._excelBiztHtml = function () { return excelBiztonsagiHtml(); };
   V._gsKuld = function (url) { return gsKuld(url); };
