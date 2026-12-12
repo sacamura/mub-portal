@@ -1112,3 +1112,7 @@ body.tema-zold .ora-szunet-mod .ora-cim{color:#ffd166}
 .verseny-datum{font-weight:800;font-variant-numeric:tabular-nums;min-width:110px}
 .verseny-hely{flex:1 1 auto;font-weight:700}
 .verseny-kap{color:#6b7f8f;font-size:.9rem}
+/* weblap-nev: név javítása gomb */
+.weblap-nev{background:transparent;border:1px solid #dbe6f0;border-radius:7px;cursor:pointer;
+  padding:2px 5px;margin-left:4px;font-size:.9rem;color:#4a6076}
+.weblap-nev:hover{background:#fff8e6;border-color:#e6cf94}
