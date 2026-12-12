@@ -193,15 +193,55 @@
       kever(tablaSorrend, rnd);
 
       var elhelyezettKiemelt = 0;
+      /* A kiemelteket KÖRBE osztjuk az asztalok között: így ha több kiemelt van,
+         mint asztal, akkor is egyenletesen oszlanak el (2-2-1-1), nem torlódnak
+         egy asztalra. */
       kiemeltek.forEach(function (id, i) {
-        if (i < T) { szekek[tablaSorrend[i]][0] = id; elhelyezettKiemelt++; }
-        else { tobbiek.push(id); }          // több kiemelt, mint asztal
+        var tC = tablaSorrend[i % T];
+        var hely = szekek[tC].indexOf(null);
+        if (hely >= 0) { szekek[tC][hely] = id; elhelyezettKiemelt++; }
+        else { tobbiek.push(id); }
       });
 
       var ptr = 0;
       for (var t2 = 0; t2 < T; t2++) {
         for (var s = 0; s < szekek[t2].length; s++) {
           if (szekek[t2][s] === null) szekek[t2][s] = (ptr < tobbiek.length) ? tobbiek[ptr++] : null;
+        }
+      }
+
+      /* --- Kiemelt-védelem javítása ---
+         Ha egy asztalnál két kiemelt került (mert több kiemelt volt, mint asztal),
+         cseréljük ki az egyiket egy olyan asztal nem kiemeltjével, ahol nincs kiemelt. */
+      if (vedelem !== false) {
+        var kiemeltSet = {};
+        jatekosok.forEach(function (j) { if (j.kiemelt) kiemeltSet[j.id] = 1; });
+        function asztalKiemeltjei(k) {
+          var db = 0;
+          for (var q = 0; q < szekek[k].length; q++) if (kiemeltSet[szekek[k][q]]) db++;
+          return db;
+        }
+        /* végigmegyünk a "dupla kiemelt" asztalokon, és cserélünk egy tiszta asztallal */
+        for (var k1 = 0; k1 < T; k1++) {
+          while (asztalKiemeltjei(k1) > 1) {
+            /* találjunk egy asztalt, ahol nincs kiemelt, és van nem kiemelt hely */
+            var csereKesz = false;
+            for (var k2 = 0; k2 < T && !csereKesz; k2++) {
+              if (k2 === k1) continue;
+              if (asztalKiemeltjei(k2) !== 0) continue;
+              for (var s1 = 1; s1 < szekek[k1].length && !csereKesz; s1++) {
+                if (!kiemeltSet[szekek[k1][s1]]) continue;     /* az első helyen lévő kiemelthez nem nyúlunk */
+                for (var s2 = 0; s2 < szekek[k2].length && !csereKesz; s2++) {
+                  if (kiemeltSet[szekek[k2][s2]] || szekek[k2][s2] === null) continue;
+                  var ideiglenes = szekek[k1][s1];
+                  szekek[k1][s1] = szekek[k2][s2];
+                  szekek[k2][s2] = ideiglenes;
+                  csereKesz = true;
+                }
+              }
+            }
+            if (!csereKesz) break;   /* nincs hova tenni – marad, de jelezzük */
+          }
         }
       }
       return {
