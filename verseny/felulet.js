@@ -283,6 +283,7 @@
             (r.kod ? '<span class="weblap-kod">' + esc(r.kod) + '</span>' : '') +
             '<span>' + esc(r.nev) + '</span>' +
             '</button>' +
+            '<button class="weblap-nev" data-t="weblap-nev" data-idx="' + x.i + '" title="' + esc(sz('weblap_nev_tipp')) + '">✏</button>' +
             (mar ? '<button class="weblap-x" data-t="weblap-nem" data-idx="' + x.i + '" title="' + esc(sz('nem_jon_tipp')) + '">✕</button>' : '') +
             '</span>';
         }).join('') +
@@ -3498,6 +3499,24 @@
     }
     if (t === 'nezet') { nezetValt(cel.getAttribute('data-nezet'), parseInt(cel.getAttribute('data-aszta'), 10) || 0); return; }
     if (t === 'vissza') { vissza(); return; }
+    if (t === 'weblap-nev') {
+      var wIdx = parseInt(cel.getAttribute('data-idx'), 10);
+      var wJl = S.allapot.beall.weblapJelentkezok || [];
+      var wR = wJl[wIdx];
+      if (!wR) return;
+      var ujNev = global.prompt ? global.prompt(sz('weblap_nev_kerdes'), wR.nev || '') : null;
+      if (ujNev === null) return;
+      ujNev = String(ujNev).replace(/\\s+/g, ' ').trim();
+      if (!ujNev) return;
+      var regi = String(wR.nev || '');
+      wR.nev = ujNev;
+      /* ha már be van nevezve, a játékos nevét is javítjuk */
+      var wJ = jatekos(parseInt(wR.kod, 10));
+      if (wJ && M.nevKulcs(wJ.nev || '') === M.nevKulcs(regi)) wJ.nev = ujNev;
+      mentes(); render();
+      ok(sz('weblap_nev_kesz', { nev: ujNev }));
+      return;
+    }
     if (t === 'verseny-valaszt') {
     var vtid = cel.getAttribute('data-id');
     var vt = (S.valasztoLista || []).filter(function (x) { return x.id === vtid; })[0];
@@ -4708,7 +4727,7 @@
   V._csipog = function () { return csipog(); };
 V._torzsValtozott = function () { return S.torzsValtozott || []; };
   V._torzsToroltek = function () { return S.torzsToroltek || []; };
-  V.VERZIO = '2.08';
+  V.VERZIO = '2.09';
   V._excelSorok = function () { return excelSorok(); };
   V._excelBiztHtml = function () { return excelBiztonsagiHtml(); };
   V._gsKuld = function (url) { return gsKuld(url); };
