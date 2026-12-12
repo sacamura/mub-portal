@@ -1487,6 +1487,8 @@
               '<div class="nevezes-sor" style="margin-top:6px">' +
                 '<button class="masod-gomb kicsi" data-t="eredmeny-gs" title="' + esc(sz('eredmeny_gs_gomb')) + '">' + esc(sz('eredmeny_gs_gomb')) + '</button>' +
                 '<button class="halvany-gomb kicsi" data-t="eredmeny-feltolt" title="' + esc(sz('eredmeny_tipp')) + '">' + esc(sz('eredmeny_gomb')) + '</button>' +
+'<button class="masod-gomb kicsi" data-t="elo-feltolt" title="' + esc(sz('elo_tipp')) + '">' + esc(sz('elo_gomb')) + '</button>' +
+            '<button class="masod-gomb kicsi" data-t="elo-feltolt" title="' + esc(sz('elo_tipp')) + '">' + esc(sz('elo_gomb')) + '</button>' +
               '</div></details>' +
           '</div>' +
           '<div class="nevezes-sor gomb-racs gomb-halvany">' +
@@ -4754,7 +4756,7 @@
   V._csipog = function () { return csipog(); };
 V._torzsValtozott = function () { return S.torzsValtozott || []; };
   V._torzsToroltek = function () { return S.torzsToroltek || []; };
-  V.VERZIO = '2.11';
+  V.VERZIO = '2.12';
   V._excelSorok = function () { return excelSorok(); };
   V._excelBiztHtml = function () { return excelBiztonsagiHtml(); };
   V._gsKuld = function (url) { return gsKuld(url); };
