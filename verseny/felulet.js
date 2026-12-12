@@ -4337,35 +4337,56 @@
       return ((r.full || []).length + (r.limited || []).length) > 0;
     } catch (e) { return false; }
   }
+  /* Egyszerű kezelői kódok – a verseny programjához (nem kell hozzá e-mail).
+     A kódot a szervező adja a verseny-tábla üzemeltetőjének. */
+  var KEZELO_KODOK = {
+    'MARIAS-2026': 'operator',        /* verseny-tábla üzemeltető */
+    'MUB-MARIAS-2027': 'master'       /* szervező / vészhelyzet */
+  };
   function belepesKapu() {
     var c = document.getElementById('app');
     if (!c) return;
     c.innerHTML = '<div class="kapu">' +
       '<h1>MUB – Verseny vezérlő</h1>' +
-      '<p class="sugo">A program használatához <b>kezelői belépés</b> kell. Jelentkezz be a weblapon a Google-fiókoddal; ' +
-      'ha a szervező felvett a kezelők közé, utána itt is beenged.</p>' +
+      '<p class="sugo">Írd be a <b>kezelői kódot</b>, amit a szervezőtől kaptál.</p>' +
       '<div class="nevezes-sor">' +
-        '<a class="fo-gomb" href="https://mub.sk/#admin" target="_blank" rel="noopener">Belépés a weblapon</a>' +
-        '<button class="masod-gomb" data-t="kapu-ujra">Újraellenőrzés</button>' +
+        '<input id="kapu-kod" class="kozepes-input" placeholder="Kezelői kód" autocomplete="off" style="text-transform:uppercase">' +
+        '<button class="fo-gomb" data-t="kapu-belep">Belépés</button>' +
       '</div>' +
-      '<p class="sugo" style="margin-top:1rem">Ha a szervező még nem vett fel: a weblap Admin → Adminok részén tud hozzáadni az e-mail-címeddel.</p>' +
-      '<p class="sugo" style="margin-top:1rem"><a href="#" data-t="vesz-nyit" style="color:#6b7f8f;font-size:.92rem">Vészhelyzeti belépés (ha nincs internet)</a></p>' +
+      '<p class="sugo" id="kapu-hiba" style="color:#b3261e;display:none">Hibás kód.</p>' +
+      '<details class="beall-resz" style="margin-top:1rem"><summary>Szervező vagyok – belépés a weblapon</summary>' +
+        '<p class="sugo">A weblapon e-mail-címmel és jelszóval lehet belépni. Utána itt is beenged.</p>' +
+        '<div class="nevezes-sor">' +
+          '<a class="masod-gomb" href="https://mub.sk/#admin" target="_blank" rel="noopener">Belépés a weblapon</a>' +
+          '<button class="masod-gomb" data-t="kapu-ujra">Újraellenőrzés</button>' +
+        '</div>' +
+      '</details>' +
+      '<p class="sugo" style="margin-top:1rem">Ha elfelejtetted a kódot: a szervező (Jani) meg tudja adni.</p>' +
       '</div>';
-    if (c.querySelector) {
-      var vs = c.querySelector('[data-t="vesz-nyit"]');
-      if (vs && vs.addEventListener) vs.addEventListener('click', function (ev) {
-        if (ev && ev.preventDefault) ev.preventDefault();
-        var kod = global.prompt ? global.prompt('Vészhelyzeti kód:') : '';
-        if (kod && String(kod).trim().toUpperCase() === 'MUB-MARIAS-2027') {
-          try { global.localStorage.setItem('mub-adminroles', JSON.stringify({ full: ['veszhelyzet'], limited: [] })); } catch (e) { }
-          render();
-        } else if (kod) {
-          if (global.alert) global.alert('Hibás kód.');
-        }
-      });
-      var g = c.querySelector('[data-t="kapu-ujra"]');
-      if (g && g.addEventListener) g.addEventListener('click', function () { if (kezeloBejelentkezve()) { render(); } else { g.textContent = 'Még nincs belépés'; } });
-    }
+
+    var be = function () {
+      var inp = document.getElementById('kapu-kod');
+      var kod = inp ? String(inp.value || '').trim().toUpperCase() : '';
+      var szerep = KEZELO_KODOK[kod];
+      var hiba = document.getElementById('kapu-hiba');
+      if (szerep) {
+        try {
+          global.localStorage.setItem('mub-adminroles', JSON.stringify({ full: [szerep], limited: [], kod: kod }));
+        } catch (e) { }
+        render();
+        return;
+      }
+      if (hiba) hiba.style.display = 'block';
+      if (inp && inp.focus) inp.focus();
+    };
+    var g = c.querySelector ? c.querySelector('[data-t="kapu-belep"]') : null;
+    if (g && g.addEventListener) g.addEventListener('click', be);
+    var inp2 = document.getElementById('kapu-kod');
+    if (inp2 && inp2.addEventListener) inp2.addEventListener('keydown', function (ev) { if (ev.key === 'Enter') be(); });
+    var u = c.querySelector ? c.querySelector('[data-t="kapu-ujra"]') : null;
+    if (u && u.addEventListener) u.addEventListener('click', function () {
+      if (kezeloBejelentkezve()) { render(); } else if (u.textContent !== undefined) { u.textContent = 'Még nincs belépés'; }
+    });
   }
 
   function indit() {
@@ -4529,7 +4550,7 @@
   V._csipog = function () { return csipog(); };
 V._torzsValtozott = function () { return S.torzsValtozott || []; };
   V._torzsToroltek = function () { return S.torzsToroltek || []; };
-  V.VERZIO = '2.02';
+  V.VERZIO = '2.03';
   V._excelSorok = function () { return excelSorok(); };
   V._excelBiztHtml = function () { return excelBiztonsagiHtml(); };
   V._gsKuld = function (url) { return gsKuld(url); };
