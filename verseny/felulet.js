@@ -1721,7 +1721,7 @@
     /* buborékos átrendezés: a nagyobb létszámú asztalok hátra kerülnek */
     for (var i = 0; i < asztalok.length - 1; i++) {
       for (var j = 0; j < asztalok.length - 1 - i; j++) {
-        if (foDb(asztalok[j]) < foDb(asztalok[j + 1])) {
+        if (foDb(asztalok[j]) > foDb(asztalok[j + 1])) {   /* NÖVEKVŐ: a nagy asztal a végére */
           var tmp = asztalok[j]; asztalok[j] = asztalok[j + 1]; asztalok[j + 1] = tmp;
           valtozott++;
         }
@@ -4801,7 +4801,7 @@
   V._csipog = function () { return csipog(); };
 V._torzsValtozott = function () { return S.torzsValtozott || []; };
   V._torzsToroltek = function () { return S.torzsToroltek || []; };
-  V.VERZIO = '2.13';
+  V.VERZIO = '2.14';
   V._excelSorok = function () { return excelSorok(); };
   V._excelBiztHtml = function () { return excelBiztonsagiHtml(); };
   V._gsKuld = function (url) { return gsKuld(url); };
