@@ -38,7 +38,7 @@
 
   function sdkBetolt(cb) {
     if (global.firebase && global.firebase.firestore) return cb(null);
-    if (typeof document === 'undefined') return cb(new Error('nincs böngésző'));
+    if (typeof document === 'undefined' || !document.head || !document.head.appendChild) return cb(new Error('nincs böngésző'));
     var i = 0;
     (function kov() {
       if (i >= SDK.length) return cb(null);
