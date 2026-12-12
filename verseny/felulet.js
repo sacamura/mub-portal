@@ -1282,7 +1282,21 @@
         '</tr>';
     }).join('');
 
+    /* Ha a nagyobb (4 fős) asztal nem a legvégén van, itt egy kattintással a végére tehető. */
+    var nagySav = '';
+    (function () {
+      var alapN = szam(a.beall.asztalLetszam, 3);
+      var foN = function (x) { return (x.szekek || []).filter(function (y) { return y !== null && y !== undefined; }).length; };
+      var nagyokN = asztalok.filter(function (x) { return foN(x) > alapN; }).length;
+      if (!nagyokN) return;
+      var elsoNagyN = -1;
+      asztalok.forEach(function (x, ix) { if (elsoNagyN < 0 && foN(x) > alapN) elsoNagyN = ix; });
+      if (elsoNagyN === asztalok.length - nagyokN) return;   /* már a végén vannak */
+      nagySav = '<div class="nagy-sav"><b>' + esc(sz('negyes_figyelem')) + '</b> ' +
+        '<button class="fo-gomb kicsi" data-t="negyes-vegere" title="' + esc(sz('negyes_tipp')) + '">' + esc(sz('negyes_gomb')) + '</button></div>';
+    })();
     return '' +
+      nagySav +
       '<div class="kartya-blokk beir-blokk">' +
         /* körválasztó – itt lehet visszamenni bármelyik kör eredményeihez */
         '<div class="kor-valaszto"><span class="kor-valaszto-felirat">' + esc(sz('kor_valaszto_felirat')) + '</span>' +
@@ -1692,6 +1706,36 @@
     var sorok = Math.ceil(db / oszlopok);
     return gombok + '<div class="vetites"><h1>' + esc(sz('vet_ki_hol_ul', { kor: kor.kor })) + '</h1>' +
       '<div class="vet-racs" style="--oszlopok:' + oszlopok + ';--sorok:' + sorok + '">' + kartyak + '</div></div>';
+  }
+
+  /* A nagyobb (4 fős) asztalok mindig a VÉGÉN legyenek. Az asztalokat
+     (a beírt eredményeikkel együtt) átszámozza – a párosítás nem változik. */
+  function negyesVegere() {
+    var kor = aktualisKor();
+    if (!kor || !kor.asztalok || !kor.asztalok.length) { hiba(sz('nincs_sorsolas_beir')); render(); return; }
+    var alapl = szam(S.allapot.beall.asztalLetszam, 3);
+    var asztalok = kor.asztalok;
+    /* hány fő ül egy asztalnál */
+    function foDb(a) { return (a.szekek || []).filter(function (x) { return x !== null && x !== undefined; }).length; }
+    var valtozott = 0;
+    /* buborékos átrendezés: a nagyobb létszámú asztalok hátra kerülnek */
+    for (var i = 0; i < asztalok.length - 1; i++) {
+      for (var j = 0; j < asztalok.length - 1 - i; j++) {
+        if (foDb(asztalok[j]) < foDb(asztalok[j + 1])) {
+          var tmp = asztalok[j]; asztalok[j] = asztalok[j + 1]; asztalok[j + 1] = tmp;
+          valtozott++;
+        }
+      }
+    }
+    /* az asztalszámok újraosztása 1-től */
+    asztalok.forEach(function (a, idx) { a.asztal = idx + 1; });
+    mentes();
+    render();
+    if (valtozott) {
+      ok(sz('negyes_atrendezve'));
+    } else {
+      ok(sz('negyes_mar_jo'));
+    }
   }
 
   /* ======================= nyomtatás ==================================== */
@@ -3519,6 +3563,7 @@
       return;
     }
     if (t === 'nezet') { nezetValt(cel.getAttribute('data-nezet'), parseInt(cel.getAttribute('data-aszta'), 10) || 0); return; }
+    if (t === 'negyes-vegere') { negyesVegere(); return; }
     if (t === 'vissza') { vissza(); return; }
     if (t === 'weblap-nev') {
       var wIdx = parseInt(cel.getAttribute('data-idx'), 10);
@@ -4756,7 +4801,7 @@
   V._csipog = function () { return csipog(); };
 V._torzsValtozott = function () { return S.torzsValtozott || []; };
   V._torzsToroltek = function () { return S.torzsToroltek || []; };
-  V.VERZIO = '2.12';
+  V.VERZIO = '2.13';
   V._excelSorok = function () { return excelSorok(); };
   V._excelBiztHtml = function () { return excelBiztonsagiHtml(); };
   V._gsKuld = function (url) { return gsKuld(url); };
