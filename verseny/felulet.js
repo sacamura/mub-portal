@@ -3511,8 +3511,15 @@
       var regi = String(wR.nev || '');
       wR.nev = ujNev;
       /* ha már be van nevezve, a játékos nevét is javítjuk */
-      var wJ = jatekos(parseInt(wR.kod, 10));
+      var wJ = wR.kod ? jatekos(parseInt(wR.kod, 10)) : null;
       if (wJ && M.nevKulcs(wJ.nev || '') === M.nevKulcs(regi)) wJ.nev = ujNev;
+      if (!wJ) {
+        /* kód nélküli (vendég) eset: név alapján keressük a már felvett játékost */
+        (S.allapot.jatekosok || []).forEach(function (p) {
+          if (!p || !p.nev) return;
+          if (M.nevKulcs(p.nev) === M.nevKulcs(regi)) p.nev = ujNev;
+        });
+      }
       mentes(); render();
       ok(sz('weblap_nev_kesz', { nev: ujNev }));
       return;
@@ -4727,7 +4734,7 @@
   V._csipog = function () { return csipog(); };
 V._torzsValtozott = function () { return S.torzsValtozott || []; };
   V._torzsToroltek = function () { return S.torzsToroltek || []; };
-  V.VERZIO = '2.09';
+  V.VERZIO = '2.10';
   V._excelSorok = function () { return excelSorok(); };
   V._excelBiztHtml = function () { return excelBiztonsagiHtml(); };
   V._gsKuld = function (url) { return gsKuld(url); };
