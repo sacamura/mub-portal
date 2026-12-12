@@ -69,6 +69,20 @@
 
   var Bekuldes = {
     gyujtemeny: GY,
+
+    /* Egy gyűjtemény olvasása (a weblap adataihoz: versenyek, jelentkezések). */
+    olvas: function (gyujtemeny, cb, max) {
+      keszul(function (h, db2) {
+        if (h) return cb(h, []);
+        db2.collection(String(gyujtemeny)).limit(max || 400).get()
+          .then(function (snap) {
+            var ki = [];
+            snap.forEach(function (d) { var x = d.data() || {}; x.id = d.id; ki.push(x); });
+            cb(null, ki);
+          })
+          .catch(function (e) { cb(e, []); });
+      });
+    },
     config: CONFIG,
     allapot: function () { return allapot; },
 
