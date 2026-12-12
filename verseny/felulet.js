@@ -623,15 +623,18 @@
     }
     /* A versenyválasztó MINDIG elérhető: új versenynél nyitva, futó versenynél
        lenyitható – így menet közben is át lehet állni a helyes versenyre. */
+    var frissitGomb = '<p class="sugo" style="margin:.4rem 0 0">' +
+      '<button class="masod-gomb kicsi" data-t="valaszto-frissit">↻ ' + esc(sz('valaszto_frissit')) + '</button>' +
+      '</p>';
     var valasztoKartya = a.beall.kezdesKesz
       ? '<details class="kartya-blokk kezdo-kartya" open><summary><b>' + esc(sz('valaszto_cim')) + '</b></summary>' +
           '<p class="sugo">' + esc(sz('valaszto_sugo')) + '</p>' +
-          versenyValasztoHtml() +
+          versenyValasztoHtml() + frissitGomb +
         '</details>'
       : '<div class="kartya-blokk kezdo-kartya">' +
           '<h2>' + esc(sz('valaszto_cim')) + '</h2>' +
           '<p class="sugo">' + esc(sz('valaszto_sugo')) + '</p>' +
-          versenyValasztoHtml() +
+          versenyValasztoHtml() + frissitGomb +
         '</div>';
     return '' +
       valasztoKartya + importKartya + kezdoKartya +
@@ -3487,6 +3490,12 @@
     S.uzenet = null; S.uzenetTipus = null;      /* az előző üzenet eltűnik */
     var t = cel.getAttribute('data-t');
 
+    if (t === 'valaszto-frissit') {
+      S.valasztoLista = undefined;
+      S.valasztoFolyik = false;
+      render();
+      return;
+    }
     if (t === 'nezet') { nezetValt(cel.getAttribute('data-nezet'), parseInt(cel.getAttribute('data-aszta'), 10) || 0); return; }
     if (t === 'vissza') { vissza(); return; }
     if (t === 'verseny-valaszt') {
@@ -4699,7 +4708,7 @@
   V._csipog = function () { return csipog(); };
 V._torzsValtozott = function () { return S.torzsValtozott || []; };
   V._torzsToroltek = function () { return S.torzsToroltek || []; };
-  V.VERZIO = '2.07';
+  V.VERZIO = '2.08';
   V._excelSorok = function () { return excelSorok(); };
   V._excelBiztHtml = function () { return excelBiztonsagiHtml(); };
   V._gsKuld = function (url) { return gsKuld(url); };
