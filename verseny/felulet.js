@@ -2051,6 +2051,25 @@
   }
 
   var oraTickFut = false;
+  /* A böngésző a háttérben leállítja az időzítőket; visszatérve azonnal
+     újraszámoljuk a hátralévő időt (az óra végétől, nem a percből). */
+  function oraUjraszamol() {
+    try {
+      var el = document.getElementById('ora-szam');
+      if (el && S.allapot && S.allapot.ora) el.textContent = M.oraSzoveg(M.oraMaradek(S.allapot, Date.now()));
+      var fej = document.getElementById('fej-ora-szam');
+      if (fej && S.allapot && S.allapot.ora) fej.textContent = M.oraSzoveg(M.oraMaradek(S.allapot, Date.now()));
+      if (S.nezet === 'ora') render();
+    } catch (e) { }
+  }
+  if (global.document && global.document.addEventListener) {
+    global.document.addEventListener('visibilitychange', function () {
+      if (!global.document.hidden) oraUjraszamol();
+    });
+    global.addEventListener('focus', oraUjraszamol);
+    global.addEventListener('pageshow', oraUjraszamol);
+  }
+
   function oraTickIndit() {
     if (oraTickFut) return;
     oraTickFut = true;
@@ -3544,6 +3563,7 @@
     b.nev = vt.helyHu || b.nev;
     b.datum = vt.datum || b.datum;
     b.weblapVerseny = vtid;
+      S.allapot.esemenyId = vtid;        /* élő állás + archívum ehhez a versenyhez */
     b.weblapJelentkezok = [];           /* a régi verseny listája törlődik */
     if ((S.allapot.korok || []).length) {
     S.uzenetTipus = 'figyelem';
@@ -4734,7 +4754,7 @@
   V._csipog = function () { return csipog(); };
 V._torzsValtozott = function () { return S.torzsValtozott || []; };
   V._torzsToroltek = function () { return S.torzsToroltek || []; };
-  V.VERZIO = '2.10';
+  V.VERZIO = '2.11';
   V._excelSorok = function () { return excelSorok(); };
   V._excelBiztHtml = function () { return excelBiztonsagiHtml(); };
   V._gsKuld = function (url) { return gsKuld(url); };
