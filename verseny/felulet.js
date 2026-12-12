@@ -1283,6 +1283,13 @@
     }).join('');
 
     /* Ha a nagyobb (4 fős) asztal nem a legvégén van, itt egy kattintással a végére tehető. */
+    var keziKartya = '<details class="kartya-blokk"><summary><b>' + esc(sz('kezi_cim')) + '</b></summary>' +
+      '<p class="sugo">' + esc(sz('kezi_sugo')) + '</p>' +
+      '<textarea id="kezi-be" class="weblap-szoveg" rows="6" placeholder="13: Vaško Ladislav, Csörgő Zoltán, Pogány Ferenc&#10;14: Györgyfi Lóránt, Kudrík Marián, Tóth János, Macík Michal">' + esc(keziBeosztasSzoveg()) + '</textarea>' +
+      '<div class="nevezes-sor" style="margin-top:.5rem">' +
+        '<button class="fo-gomb kicsi" data-t="kezi-alkalmaz">' + esc(sz('kezi_gomb')) + '</button>' +
+        '<span class="sugo">' + esc(sz('kezi_sugo2')) + '</span>' +
+      '</div></details>';
     var nagySav = '';
     (function () {
       var alapN = szam(a.beall.asztalLetszam, 3);
@@ -1296,7 +1303,7 @@
         '<button class="fo-gomb kicsi" data-t="negyes-vegere" title="' + esc(sz('negyes_tipp')) + '">' + esc(sz('negyes_gomb')) + '</button></div>';
     })();
     return '' +
-      nagySav +
+      nagySav + keziKartya +
       '<div class="kartya-blokk beir-blokk">' +
         /* körválasztó – itt lehet visszamenni bármelyik kör eredményeihez */
         '<div class="kor-valaszto"><span class="kor-valaszto-felirat">' + esc(sz('kor_valaszto_felirat')) + '</span>' +
@@ -1706,6 +1713,73 @@
     var sorok = Math.ceil(db / oszlopok);
     return gombok + '<div class="vetites"><h1>' + esc(sz('vet_ki_hol_ul', { kor: kor.kor })) + '</h1>' +
       '<div class="vet-racs" style="--oszlopok:' + oszlopok + ';--sorok:' + sorok + '">' + kartyak + '</div></div>';
+  }
+
+  /* KÉZI BEOSZTÁS: a szervező beírja, ki melyik asztalnál ül, és a program
+     áthelyezi őket (név alapján, ékezet nélkül is). Csak a felsorolt asztalokat
+     írja át, a többit nem bántja. */
+  function keziBeosztasSzoveg() {
+    var kor = aktualisKor();
+    if (!kor) return '';
+    return (kor.asztalok || []).slice().reverse().map(function (a) {
+      var nevek = (a.szekek || []).filter(function (x) { return x !== null && x !== undefined; })
+        .map(function (id) { var j = jatekos(id); return j ? j.nev : ('#' + id); });
+      return a.asztal + ': ' + nevek.join(', ');
+    }).join('\n');
+  }
+
+  function keziBeosztasAlkalmaz(szoveg) {
+    var kor = aktualisKor();
+    if (!kor) { hiba(sz('nincs_sorsolas_beir')); render(); return; }
+    var aktiv = M.aktivJatekosok(S.allapot, kor.kor);
+    var nevIndex = {};
+    aktiv.forEach(function (j) {
+      var k = M.nevKulcs(j.nev || '');
+      if (k) nevIndex[k] = j;
+    });
+    function keres(nev) {
+      var k = M.nevKulcs(nev);
+      if (nevIndex[k]) return nevIndex[k];
+      /* részleges egyezés: a beírt név eleje */
+      var talalt = null;
+      Object.keys(nevIndex).forEach(function (k2) {
+        if (!talalt && k2.indexOf(k) === 0) talalt = nevIndex[k2];
+      });
+      return talalt;
+    }
+    var sorok = String(szoveg || '').split(/\r?\n/);
+    var tervezett = {};         /* asztalszám -> [id, ...] */
+    var ismeretlen = [];
+    var hasznalt = {};
+    sorok.forEach(function (sor) {
+      var m = sor.match(/^\s*(\d+)\s*[:.)-]\s*(.+)$/);
+      if (!m) return;
+      var asz = parseInt(m[1], 10);
+      var nevek = m[2].split(/,|;/).map(function (x) { return x.trim(); }).filter(Boolean);
+      tervezett[asz] = [];
+      nevek.forEach(function (n) {
+        var j = keres(n);
+        if (!j) { ismeretlen.push(n); return; }
+        if (hasznalt[j.id]) { ismeretlen.push(n + ' (kétszer)'); return; }
+        hasznalt[j.id] = 1;
+        tervezett[asz].push(j.id);
+      });
+    });
+    var asztalSzamok = Object.keys(tervezett).map(Number);
+    if (!asztalSzamok.length) { hiba(sz('kezi_nincs_sor')); render(); return; }
+    /* a felsorolt asztalok tartalmát lecseréljük */
+    asztalSzamok.forEach(function (asz) {
+      var a = (kor.asztalok || []).filter(function (x) { return x.asztal === asz; })[0];
+      if (!a) return;
+      a.szekek = tervezett[asz].slice();
+      a.eredmenyek = {};
+    });
+    /* kiesett játékosok: akik eddig ezeken az asztalokon ültek, de nincsenek a listán */
+    mentes();
+    render();
+    var uzenet = sz('kezi_kesz', { asztalok: asztalSzamok.length });
+    if (ismeretlen.length) uzenet += ' ' + sz('kezi_ismeretlen', { nevek: ismeretlen.join(', ') });
+    ok(uzenet);
   }
 
   /* A nagyobb (4 fős) asztalok mindig a VÉGÉN legyenek. Az asztalokat
@@ -3564,6 +3638,7 @@
     }
     if (t === 'nezet') { nezetValt(cel.getAttribute('data-nezet'), parseInt(cel.getAttribute('data-aszta'), 10) || 0); return; }
     if (t === 'negyes-vegere') { negyesVegere(); return; }
+    if (t === 'kezi-alkalmaz') { var kb = document.getElementById('kezi-be'); keziBeosztasAlkalmaz(kb ? kb.value : ''); return; }
     if (t === 'vissza') { vissza(); return; }
     if (t === 'weblap-nev') {
       var wIdx = parseInt(cel.getAttribute('data-idx'), 10);
@@ -4801,7 +4876,7 @@
   V._csipog = function () { return csipog(); };
 V._torzsValtozott = function () { return S.torzsValtozott || []; };
   V._torzsToroltek = function () { return S.torzsToroltek || []; };
-  V.VERZIO = '2.14';
+  V.VERZIO = '2.15';
   V._excelSorok = function () { return excelSorok(); };
   V._excelBiztHtml = function () { return excelBiztonsagiHtml(); };
   V._gsKuld = function (url) { return gsKuld(url); };
