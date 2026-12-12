@@ -177,6 +177,67 @@
     S.uzenet = sz('import_kesz', { nev: b.nev, n: b.weblapJelentkezok.length });
   }
 
+  /* ---------- VERSENY KIVÁLASZTÁSA a weblap naptárából ----------
+     Indításkor ez a lista jelenik meg: a közelgő versenyek, dátummal és hellyel.
+     Kiválasztva átveszi a helyet, dátumot ÉS az ahhoz a versenyhez tartozó
+     webes jelentkezőket (így nem a régi verseny listája jön be). */
+  var FS = 'https://firestore.googleapis.com/v1/projects/mub-versenyek/databases/(default)/documents/';
+  var FSK = '?key=AIzaSyCIZwZB-O-uFyp19zOpMnCk8nwp_hLIKDc';
+
+  function versenyValaszto(cb) {
+    if (!global.fetch) { cb(sz('valaszto_nincs_net'), []); return; }
+    global.fetch(FS + 'tournaments?pageSize=200' + FSK).then(function (r) { return r.json(); }).then(function (j) {
+      var lista = ((j && j.documents) || []).map(function (d) {
+        var fl = d.fields || {};
+        function sv(k) { return fl[k] && fl[k].stringValue ? fl[k].stringValue : ''; }
+        return {
+          id: String(d.name || '').split('/').pop(),
+          helyHu: sv('location_hu'), helySk: sv('location_sk'),
+          datum: sv('date'), kezdes: sv('time_start'), vege: sv('time_end'),
+          kapacitas: fl.capacity && fl.capacity.integerValue ? Number(fl.capacity.integerValue) : 0
+        };
+      }).filter(function (t) { return t.datum; });
+      var ma = new Date().toISOString().slice(0, 10);
+      lista.sort(function (a, b) { return String(a.datum).localeCompare(String(b.datum)); });
+      cb(null, lista);
+    }).catch(function () { cb(sz('valaszto_nincs_net'), []); });
+  }
+
+  /* Az adott verseny webes jelentkezői. */
+  function versenyJelentkezok(tid, cb) {
+    if (!global.fetch) { cb([], true); return; }
+    global.fetch(FS + 'registrations?pageSize=400' + FSK).then(function (r) { return r.json(); }).then(function (j) {
+      var ki = [];
+      ((j && j.documents) || []).forEach(function (d) {
+        var fl = d.fields || {};
+        var t = fl.tournamentId && fl.tournamentId.stringValue ? fl.tournamentId.stringValue : '';
+        if (String(t) !== String(tid)) return;
+        ki.push({
+          kod: fl.code && fl.code.stringValue ? fl.code.stringValue : '',
+          nev: fl.name && fl.name.stringValue ? fl.name.stringValue : '',
+          ts: fl.ts && fl.ts.timestampValue ? Date.parse(fl.ts.timestampValue) : 0
+        });
+      });
+      ki.sort(function (a, b) { return (a.ts || 0) - (b.ts || 0); });
+      cb(ki, null);
+    }).catch(function () { cb([], true); });
+  }
+
+  function versenyValasztoHtml() {
+    var l = S.valasztoLista;
+    if (l === undefined || l === null) return '<p class="sugo">' + esc(sz('valaszto_tolt')) + '</p>';
+    if (!l.length) return '<p class="sugo">' + esc(sz('valaszto_ures')) + '</p>';
+    var ma = new Date().toISOString().slice(0, 10);
+    return '<div class="verseny-lista">' + l.map(function (t) {
+      var mult = t.datum < ma;
+      return '<button class="verseny-elem' + (mult ? ' mult' : '') + '" data-t="verseny-valaszt" data-id="' + esc(t.id) + '">' +
+        '<span class="verseny-datum">' + esc(t.datum) + '</span>' +
+        '<span class="verseny-hely">' + esc(t.helyHu || '') + (t.helySk && t.helySk !== t.helyHu ? ' / ' + esc(t.helySk) : '') + '</span>' +
+        (t.kapitas ? '<span class="verseny-kap">' + t.kapitas + ' ' + esc(sz('valaszto-hely')) + '</span>' : '') +
+        '</button>';
+    }).join('') + '</div>';
+  }
+
   /* A weblapról jelentkezettek: ki van már a helyszínen, és ki hiányzik. */
   function weblapJelentkezokKartya() {
     var a = S.allapot;
@@ -545,8 +606,24 @@
         '</div>';
     }
 
+    if (!a.beall.kezdesKesz && S.valasztoLista === undefined && global.fetch && !S.valasztoFolyik) {
+      S.valasztoFolyik = true;
+      versenyValaszto(function (h, lista) {
+        S.valasztoFolyik = false;
+        S.valasztoLista = lista || [];
+        S.valasztoHiba = h || '';
+        render();
+      });
+    }
+    var valasztoKartya = (!a.beall.kezdesKesz)
+      ? '<div class="kartya-blokk kezdo-kartya">' +
+          '<h2>' + esc(sz('valaszto_cim')) + '</h2>' +
+          '<p class="sugo">' + esc(sz('valaszto_sugo')) + '</p>' +
+          versenyValasztoHtml() +
+        '</div>'
+      : '';
     return '' +
-      importKartya + kezdoKartya +
+      valasztoKartya + importKartya + kezdoKartya +
       (a.beall.kezdesKesz ? weblapJelentkezokKartya() : '') +
       '<div class="kartya-blokk">' +
       '<div class="uj-verseny-sav">' +
@@ -4205,6 +4282,37 @@
       if (km) { S.allapot.beall[km] = !!cel.checked; mentes(); render(); }
       return;
     }
+    if (t === 'verseny-valaszt') {
+      var vtid = cel.getAttribute('data-id');
+      var vt = (S.valasztoLista || []).filter(function (x) { return x.id === vtid; })[0];
+      if (!vt) return;
+      var b = S.allapot.beall;
+      b.helyHu = vt.helyHu || b.helyHu;
+      b.helySk = vt.helySk || vt.helyHu || '';
+      b.hely = b.helyHu;
+      b.nev = vt.helyHu || b.nev;
+      b.datum = vt.datum || b.datum;
+      b.weblapVerseny = vtid;
+      b.weblapJelentkezok = [];           /* a régi verseny listája törlődik */
+      mentes();
+      S.valasztoKivalasztva = vtid;
+      S.uzene = '';
+      render();
+      versenyJelentkezok(vtid, function (lista, hiba) {
+        S.valasztoJelentkezok = lista || [];
+        S.valasztoJelentkezokHiba = !!hiba;
+        if (!hiba && lista && lista.length) {
+          S.allapot.beall.weblapJelentkezok = lista.slice();
+          mentes();
+        }
+        S.uzenet = hiba
+          ? sz('valaszto_nincs_net')
+          : sz('valaszto_kesz', { n: (lista || []).length, nev: (vt.helyHu || '') });
+        S.uzenetTipus = hiba ? 'hiba' : 'ok';
+        render();
+      });
+      return;
+    }
     if (t === 'kiemelt-valt') {
       var kid = szam(cel.getAttribute('data-id'), 0);
       var jk = jatekos(kid);
@@ -4550,7 +4658,7 @@
   V._csipog = function () { return csipog(); };
 V._torzsValtozott = function () { return S.torzsValtozott || []; };
   V._torzsToroltek = function () { return S.torzsToroltek || []; };
-  V.VERZIO = '2.03';
+  V.VERZIO = '2.04';
   V._excelSorok = function () { return excelSorok(); };
   V._excelBiztHtml = function () { return excelBiztonsagiHtml(); };
   V._gsKuld = function (url) { return gsKuld(url); };
