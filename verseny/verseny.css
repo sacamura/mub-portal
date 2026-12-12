@@ -1116,3 +1116,7 @@ body.tema-zold .ora-szunet-mod .ora-cim{color:#ffd166}
 .weblap-nev{background:transparent;border:1px solid #dbe6f0;border-radius:7px;cursor:pointer;
   padding:2px 5px;margin-left:4px;font-size:.9rem;color:#4a6076}
 .weblap-nev:hover{background:#fff8e6;border-color:#e6cf94}
+/* nagy-sav: 4 fős asztal a végére */
+.nagy-sav{display:flex;gap:12px;align-items:center;flex-wrap:wrap;background:#fff8e6;
+  border:1.5px solid #ecd9a6;border-radius:10px;padding:8px 12px;margin:0 0 10px;color:#7a6420}
+.nagy-sav b{font-weight:800}
