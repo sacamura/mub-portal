@@ -221,6 +221,8 @@
     }, 500);
   }
 
+  /* (teszthez) a választó lista beállítása */
+  function valasztoListaBeallit(l) { S.valasztoLista = l || []; }
   function versenyValasztoHtml() {
     var l = S.valasztoLista;
     if (l === undefined || l === null) return '<p class="sugo">' + esc(sz('valaszto_tolt')) + '</p>';
@@ -228,7 +230,8 @@
     var ma = new Date().toISOString().slice(0, 10);
     return '<div class="verseny-lista">' + l.map(function (t) {
       var mult = t.datum < ma;
-      return '<button class="verseny-elem' + (mult ? ' mult' : '') + '" data-t="verseny-valaszt" data-id="' + esc(t.id) + '">' +
+      return '<button class="verseny-elem' + (mult ? ' mult' : '') + '" data-t="verseny-valaszt"' +
+        ' data-id="' + esc(t.id) + '" data-nev="' + esc(t.helyHu || '') + '" data-sk="' + esc(t.helySk || '') + '" data-datum="' + esc(t.datum || '') + '">' +
         '<span class="verseny-datum">' + esc(t.datum) + '</span>' +
         '<span class="verseny-hely">' + esc(t.helyHu || '') + (t.helySk && t.helySk !== t.helyHu ? ' / ' + esc(t.helySk) : '') + '</span>' +
         (t.kapitas ? '<span class="verseny-kap">' + t.kapitas + ' ' + esc(sz('valaszto-hely')) + '</span>' : '') +
@@ -3486,6 +3489,50 @@
 
     if (t === 'nezet') { nezetValt(cel.getAttribute('data-nezet'), parseInt(cel.getAttribute('data-aszta'), 10) || 0); return; }
     if (t === 'vissza') { vissza(); return; }
+    if (t === 'verseny-valaszt') {
+    var vtid = cel.getAttribute('data-id');
+    var vt = (S.valasztoLista || []).filter(function (x) { return x.id === vtid; })[0];
+    if (!vt) {
+    /* tartalék: a gomb saját adataiból */
+    vt = {
+    id: vtid,
+    helyHu: cel.getAttribute('data-nev') || '',
+    helySk: cel.getAttribute('data-sk') || '',
+    datum: cel.getAttribute('data-datum') || ''
+    };
+    }
+    if (!vtid) return;
+    var b = S.allapot.beall;
+    b.helyHu = vt.helyHu || b.helyHu;
+    b.helySk = vt.helySk || vt.helyHu || '';
+    b.hely = b.helyHu;
+    b.nev = vt.helyHu || b.nev;
+    b.datum = vt.datum || b.datum;
+    b.weblapVerseny = vtid;
+    b.weblapJelentkezok = [];           /* a régi verseny listája törlődik */
+    if ((S.allapot.korok || []).length) {
+    S.uzenetTipus = 'figyelem';
+    S.uzenet = sz('valaszto_verseny_alatt');
+    }
+    mentes();
+    S.valasztoKivalasztva = vtid;
+    S.uzene = '';
+    render();
+    versenyJelentkezok(vtid, function (lista, hiba) {
+    S.valasztoJelentkezok = lista || [];
+    S.valasztoJelentkezokHiba = !!hiba;
+    if (!hiba && lista && lista.length) {
+    S.allapot.beall.weblapJelentkezok = lista.slice();
+    mentes();
+    }
+    S.uzenet = hiba
+    ? sz('valaszto_nincs_net')
+    : sz('valaszto_kesz', { n: (lista || []).length, nev: (vt.helyHu || '') });
+    S.uzenetTipus = hiba ? 'hiba' : 'ok';
+    render();
+    });
+    return;
+    }
     if (t === 'ora-mod') {
       if (S.allapot.ora && S.allapot.ora.fut && global.confirm &&
           !global.confirm(sz('ora_mod_kerdes'))) return;
@@ -4296,41 +4343,6 @@
       ok(sz('weblap_regi_torolve'));
       return;
     }
-    if (t === 'verseny-valaszt') {
-      var vtid = cel.getAttribute('data-id');
-      var vt = (S.valasztoLista || []).filter(function (x) { return x.id === vtid; })[0];
-      if (!vt) return;
-      var b = S.allapot.beall;
-      b.helyHu = vt.helyHu || b.helyHu;
-      b.helySk = vt.helySk || vt.helyHu || '';
-      b.hely = b.helyHu;
-      b.nev = vt.helyHu || b.nev;
-      b.datum = vt.datum || b.datum;
-      b.weblapVerseny = vtid;
-      b.weblapJelentkezok = [];           /* a régi verseny listája törlődik */
-      if ((S.allapot.korok || []).length) {
-        S.uzenetTipus = 'figyelem';
-        S.uzenet = sz('valaszto_verseny_alatt');
-      }
-      mentes();
-      S.valasztoKivalasztva = vtid;
-      S.uzene = '';
-      render();
-      versenyJelentkezok(vtid, function (lista, hiba) {
-        S.valasztoJelentkezok = lista || [];
-        S.valasztoJelentkezokHiba = !!hiba;
-        if (!hiba && lista && lista.length) {
-          S.allapot.beall.weblapJelentkezok = lista.slice();
-          mentes();
-        }
-        S.uzenet = hiba
-          ? sz('valaszto_nincs_net')
-          : sz('valaszto_kesz', { n: (lista || []).length, nev: (vt.helyHu || '') });
-        S.uzenetTipus = hiba ? 'hiba' : 'ok';
-        render();
-      });
-      return;
-    }
     if (t === 'kiemelt-valt') {
       var kid = szam(cel.getAttribute('data-id'), 0);
       var jk = jatekos(kid);
@@ -4523,6 +4535,16 @@
       if (!kezeloBejelentkezve()) { belepesKapu(); return; }
     }
     S.allapot = Tarolo.betolt() || V.ujAllapot();
+    /* Ha a webes jelentkezők listája egy KORÁBBI versenyből maradt (nincs hozzá
+       verseny-azonosító), indításkor töröljük – ne keveredjen a mai versenybe. */
+    try {
+      var regiJl = S.allapot.beall.weblapJelentkezok || [];
+      if (regiJl.length && !S.allapot.beall.weblapVerseny) {
+        S.allapot.beall.weblapJelentkezok = [];
+        S.folytatasUzenet = 'A korábbi verseny webes jelentkezői törlődtek (' + regiJl.length + ' név). Válaszd ki a mai versenyt.';
+        try { Tarolo.ment(S.allapot); } catch (e2) { }
+      }
+    } catch (e) { }
     /* A weblapról indított verseny átvétele (a weblap a böngésző tárolójába írja). */
     S.fuggobenImport = null;
     S.kiemeltLista = V.Motor.kiemeltekBetolt();
@@ -4662,6 +4684,7 @@
   V._beallit = function (a) { S.allapot = a; };
   V._allapot = function () { return S.allapot; };
   V._nezetValt = function (n, asztal) { nezetValt(n, asztal); };
+  V._valasztoLista = function (l) { try { valasztoListaBeallit(l); } catch (e) { } };
   V._uzenet = function () { return S.uzenet; };
   V._nezet = function () { return S.nezet; };
   V._weblapSzoveg = function () { return weblapSzoveg(); };
@@ -4676,7 +4699,7 @@
   V._csipog = function () { return csipog(); };
 V._torzsValtozott = function () { return S.torzsValtozott || []; };
   V._torzsToroltek = function () { return S.torzsToroltek || []; };
-  V.VERZIO = '2.06';
+  V.VERZIO = '2.07';
   V._excelSorok = function () { return excelSorok(); };
   V._excelBiztHtml = function () { return excelBiztonsagiHtml(); };
   V._gsKuld = function (url) { return gsKuld(url); };
