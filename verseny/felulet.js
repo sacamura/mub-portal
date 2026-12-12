@@ -185,42 +185,40 @@
   var FSK = '?key=AIzaSyCIZwZB-O-uFyp19zOpMnCk8nwp_hLIKDc';
 
   function versenyValaszto(cb) {
-    if (!global.fetch) { cb(sz('valaszto_nincs_net'), []); return; }
-    global.fetch(FS + 'tournaments?pageSize=200' + FSK).then(function (r) { return r.json(); }).then(function (j) {
-      var lista = ((j && j.documents) || []).map(function (d) {
-        var fl = d.fields || {};
-        function sv(k) { return fl[k] && fl[k].stringValue ? fl[k].stringValue : ''; }
+    /* a Firebase SDK-val olvassuk (ugyanaz, ami a feltöltésnél is működik) */
+    if (!global.BEKULDES || !global.BEKULDES.olvas) { cb(sz('valaszto_nincs_net'), []); return; }
+    global.BEKULDES.olvas('tournaments', function (h, lista) {
+      if (h) { cb(sz('valaszto_nincs_net'), []); return; }
+      var ki = (lista || []).map(function (t) {
         return {
-          id: String(d.name || '').split('/').pop(),
-          helyHu: sv('location_hu'), helySk: sv('location_sk'),
-          datum: sv('date'), kezdes: sv('time_start'), vege: sv('time_end'),
-          kapacitas: fl.capacity && fl.capacity.integerValue ? Number(fl.capacity.integerValue) : 0
+          id: String(t.id || ''),
+          helyHu: String(t.location_hu || ''), helySk: String(t.location_sk || ''),
+          datum: String(t.date || ''), kezdes: String(t.time_start || ''), vege: String(t.time_end || ''),
+          kapacitas: Number(t.capacity || 0)
         };
-      }).filter(function (t) { return t.datum; });
-      var ma = new Date().toISOString().slice(0, 10);
-      lista.sort(function (a, b) { return String(a.datum).localeCompare(String(b.datum)); });
-      cb(null, lista);
-    }).catch(function () { cb(sz('valaszto_nincs_net'), []); });
+      }).filter(function (t) { return t.datum && t.id; });
+      ki.sort(function (a, b) { return String(a.datum).localeCompare(String(b.datum)); });
+      cb(null, ki);
+    }, 200);
   }
 
   /* Az adott verseny webes jelentkezői. */
   function versenyJelentkezok(tid, cb) {
-    if (!global.fetch) { cb([], true); return; }
-    global.fetch(FS + 'registrations?pageSize=400' + FSK).then(function (r) { return r.json(); }).then(function (j) {
+    if (!global.BEKULDES || !global.BEKULDES.olvas) { cb([], true); return; }
+    global.BEKULDES.olvas('registrations', function (h, lista) {
+      if (h) { cb([], true); return; }
       var ki = [];
-      ((j && j.documents) || []).forEach(function (d) {
-        var fl = d.fields || {};
-        var t = fl.tournamentId && fl.tournamentId.stringValue ? fl.tournamentId.stringValue : '';
-        if (String(t) !== String(tid)) return;
+      (lista || []).forEach(function (r) {
+        if (String(r.tournamentId || '') !== String(tid)) return;
         ki.push({
-          kod: fl.code && fl.code.stringValue ? fl.code.stringValue : '',
-          nev: fl.name && fl.name.stringValue ? fl.name.stringValue : '',
-          ts: fl.ts && fl.ts.timestampValue ? Date.parse(fl.ts.timestampValue) : 0
+          kod: String(r.code || '').trim(),
+          nev: String(r.name || '').trim(),
+          ts: r.ts && r.ts.toMillis ? r.ts.toMillis() : (typeof r.ts === 'number' ? r.ts : 0)
         });
       });
       ki.sort(function (a, b) { return (a.ts || 0) - (b.ts || 0); });
       cb(ki, null);
-    }).catch(function () { cb([], true); });
+    }, 500);
   }
 
   function versenyValasztoHtml() {
@@ -243,6 +241,7 @@
     var a = S.allapot;
     var jl = a.beall.weblapJelentkezok;
     if (!jl || !jl.length) return '';
+
     var hianyzo = M.hianyzoJelentkezok(jl, a.jatekosok);
     var ott = jl.length - hianyzo.length;
     /* Helyszíni (előre nem jelentkezett) játékosok: akik nincsenek a weblap listáján. */
@@ -265,6 +264,10 @@
     return '<div class="kartya-blokk weblap-kartya">' +
       '<h2>' + esc(sz('weblap_cim')) + '</h2>' +
       '<p class="sugo">' + esc(sz('weblap_db', { n: jl.length, k: ott, h: hianyzo.length, hsz: helyszini })) + '</p>' +
+      ((!a.beall.weblapVerseny)
+        ? '<p class="figyelem">' + esc(sz('weblap_regi_nev', { n: jl.length })) + ' ' +
+          '<button class="masod-gomb kicsi" data-t="weblap-torol">' + esc(sz('weblap_regi_torol')) + '</button></p>'
+        : '') +
       '<p class="sugo">' + esc(sz('weblap_kattints')) + '</p>' +
       '<div class="weblap-lista">' +
         sorba.map(function (x) {
@@ -4287,6 +4290,12 @@
       if (km) { S.allapot.beall[km] = !!cel.checked; mentes(); render(); }
       return;
     }
+    if (t === 'weblap-torol') {
+      S.allapot.beall.weblapJelentkezok = [];
+      mentes(); render();
+      ok(sz('weblap_regi_torolve'));
+      return;
+    }
     if (t === 'verseny-valaszt') {
       var vtid = cel.getAttribute('data-id');
       var vt = (S.valasztoLista || []).filter(function (x) { return x.id === vtid; })[0];
@@ -4667,7 +4676,7 @@
   V._csipog = function () { return csipog(); };
 V._torzsValtozott = function () { return S.torzsValtozott || []; };
   V._torzsToroltek = function () { return S.torzsToroltek || []; };
-  V.VERZIO = '2.05';
+  V.VERZIO = '2.06';
   V._excelSorok = function () { return excelSorok(); };
   V._excelBiztHtml = function () { return excelBiztonsagiHtml(); };
   V._gsKuld = function (url) { return gsKuld(url); };
