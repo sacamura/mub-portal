@@ -257,6 +257,42 @@
     },
 
     /* Következő kör: a rangsor sorrendjében, 3-asával az asztalokhoz. */
+    /* Kiemelt-védelem: ha egy asztalnál két kiemelt került, cseréljük ki az
+       egyiket egy olyan asztal nem kiemeltjével, ahol nincs kiemelt. */
+    kiemeltSzetszed: function (szekek, jatekosok) {
+      var kiemeltSet = {};
+      (jatekosok || []).forEach(function (j) { if (j && j.kiemelt) kiemeltSet[j.id] = 1; });
+      if (!Object.keys(kiemeltSet).length) return 0;
+      var T = (szekek || []).length;
+      function db(k) {
+        var n = 0;
+        for (var q = 0; q < szekek[k].length; q++) if (kiemeltSet[szekek[k][q]]) n++;
+        return n;
+      }
+      var csere = 0;
+      for (var k1 = 0; k1 < T; k1++) {
+        var ved = 0;
+        while (db(k1) > 1 && ved++ < 20) {
+          var ok = false;
+          for (var k2 = 0; k2 < T && !ok; k2++) {
+            if (k2 === k1 || db(k2) !== 0) continue;
+            for (var s1 = 1; s1 < szekek[k1].length && !ok; s1++) {
+              if (!kiemeltSet[szekek[k1][s1]]) continue;
+              for (var s2 = 0; s2 < szekek[k2].length && !ok; s2++) {
+                if (kiemeltSet[szekek[k2][s2]] || szekek[k2][s2] === null) continue;
+                var tmp = szekek[k1][s1];
+                szekek[k1][s1] = szekek[k2][s2];
+                szekek[k2][s2] = tmp;
+                ok = true; csere++;
+              }
+            }
+          }
+          if (!ok) break;
+        }
+      }
+      return csere;
+    },
+
     sorsolKovetkezo: function (sorrendIdk, caps) {
       var szekek = caps.map(function (c) { var a = []; for (var i = 0; i < c; i++) a.push(null); return a; });
       var p = 0;
@@ -264,6 +300,10 @@
         for (var s = 0; s < szekek[t].length; s++) {
           szekek[t][s] = (p < sorrendIdk.length) ? sorrendIdk[p++] : null;
         }
+      }
+      /* ha kaptunk játékos-listát, a kiemelteket szétszedjük */
+      if (arguments.length > 2 && arguments[2]) {
+        Motor.kiemeltSzetszed(szekek, arguments[2]);
       }
       return { szekek: szekek, figyelmeztetes: '' };
     },
