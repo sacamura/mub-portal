@@ -1883,8 +1883,10 @@ try{ db = logWrapDb(db); }catch(e){ /* régi böngésző: marad a naplózás né
     location.hash = '#elo';
     if(typeof route === 'function') {} /* a hash-váltás újrarajzol */
   }
+  function eloFrissit(){ try { renderElo(document.getElementById('view')); } catch(e){} }
   function renderElo(el){
     el.innerHTML = '<div class="elo-oldal"><h1 class="page-title">'+esc(T('Élő eredmény','Živý výsledok'))+'</h1>'
+      + '<p style="margin:-.3rem 0 .8rem"><button type="button" class="btn sm secondary" onclick="MUB.eloFrissit()">↻ ' + esc(T('Frissítés','Obnoviť')) + '</button></p>'
       + '<div class="card" style="padding:1.2rem 1.4rem"><p id="elo-tartalom">'+esc(T('Betöltés…','Načítava sa…'))+'</p></div>';
     if(!ELO_ID){
       try { ELO_ID = new URLSearchParams(location.search).get('id'); } catch(e){ ELO_ID = null; }
@@ -10564,6 +10566,7 @@ A pénz a játék alatt lehet oszlopokban, de az utolsó játék előtt a tulajd
   window.MUB = {
     toggleLang: toggleLang, setLang: setLang, toggleTheme: toggleTheme, textSize: textSize,
     versenyIndit: versenyIndit,
+    eloFrissit: function () { try { eloFrissit(); } catch (e) { } },
   eloMutat: eloMutat,
     setCalFilter: setCalFilter, toggleHomeTournaments: toggleHomeTournaments, shiftHomeSeason: shiftHomeSeason,
     addInfoRow: addInfoRow, addInfoPreset: addInfoPreset, removeInfoRow: removeInfoRow, setInfoRow: setInfoRow,
