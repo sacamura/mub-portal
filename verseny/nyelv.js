@@ -141,7 +141,7 @@
       /* ---- nevezés ---- */
       nevezes_cim: 'Nevezés',
       nevezes_sugo: 'Írd be a rövid kódot, vagy olvasd be a kártyát (a kártyaolvasó úgy viselkedik, mint a billentyűzet), majd Enter. Ha a kód ismeretlen, írd be a nevét is a második mezőbe – a program ad neki kódot.',
-      kod_hely: 'kód vagy kártyaszám',
+      kod_hely: 'kód, kártyaszám vagy vendég neve',
       nev_hely: 'név (csak új játékosnál)',
       hozzaad: 'Hozzáad',
       nevezettek: 'Nevezettek',
@@ -860,7 +860,7 @@
       /* ---- prihláška ---- */
       nevezes_cim: 'Prihláška',
       nevezes_sugo: 'Napíš krátky kód alebo načítaj kartu (čítačka sa správa ako klávesnica) a stlač Enter. Ak kód nie je v zozname, napíš aj meno – program mu pridelí kód.',
-      kod_hely: 'kód alebo číslo karty',
+      kod_hely: 'kód, číslo karty alebo meno hosťa',
       nev_hely: 'meno (len pri novom hráčovi)',
       hozzaad: 'Pridať',
       nevezettek: 'Prihlásení',
