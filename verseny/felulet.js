@@ -654,7 +654,8 @@
           : '') +
         '<div class="nevezes-sor">' +
           '<input id="kod-be" data-t="kodbemenet" class="nagy-input" placeholder="' + esc(sz('kod_hely')) + '" autocomplete="off">' +
-          '<input id="nev-be" class="kozepes-input" placeholder="' + esc(sz('nev_hely')) + '" autocomplete="off">' +
+          /* (a név-mező elrejtve: a kód-mező nevet is elfogad) */
+          '<input id="nev-be" class="kozepes-input" placeholder="' + esc(sz('nev_hely')) + '" autocomplete="off" hidden>' +
           '<button class="fo-gomb" data-t="hozzaad">' + esc(sz('hozzaad')) + '</button>' +
           (varE('ujverseny')
           ? megerositesSav(sz('uj_verseny_biztos'), 'ujverseny-igen', 'megerosites-nem')
@@ -672,7 +673,7 @@
             '</div>'
           : '') +
         '<div id="kod-visszajelzes" class="kod-visszajelzes"></div>' +
-        '<div class="nevezes-sor kereso-sor">' +
+        '<div class="nevezes-sor kereso-sor" hidden>' +
           '<input id="nev-kereso" data-t="kereso" class="kozepes-input" placeholder="' + esc(sz('kereso_hely')) + '" autocomplete="off">' +
           '<span class="sugo">' + esc(sz('kereso_sugo')) + '</span>' +
         '</div>' +
@@ -4878,7 +4879,7 @@
   V._csipog = function () { return csipog(); };
 V._torzsValtozott = function () { return S.torzsValtozott || []; };
   V._torzsToroltek = function () { return S.torzsToroltek || []; };
-  V.VERZIO = '2.17';
+  V.VERZIO = '2.18';
   V._excelSorok = function () { return excelSorok(); };
   V._excelBiztHtml = function () { return excelBiztonsagiHtml(); };
   V._gsKuld = function (url) { return gsKuld(url); };
