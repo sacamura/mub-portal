@@ -3860,6 +3860,7 @@
       if (M.korEredmenyVan(S.allapot, kor3.kor)) { hiba(sz('keso_van_eredmeny')); render(); return; }
       /* (nincs felugró ablak: a gomb megnyomása maga a megerősítés) */
       var uj = M.ujrasorsolKor(S.allapot, kor3.kor, Math.floor(Math.random() * 900000) + 100000);
+      try { if (uj) M.nagyVegere(S.allapot.korok[kor3.kor - 1], szam(S.allapot.beall.asztalLetszam, 3)); } catch (e) { }
       S.ujJatekos = null; S.kesoAsztal = null;
       mentes(); render();
       ok(sz('keso_ujrasorsol_kesz', { kor: kor3.kor, asztalok: uj.asztalok }));
@@ -3888,6 +3889,7 @@
       if (jk2) {
         var kortol = M.kilepesKortol(S.allapot, jk2.id);
         var eredmeny = M.kilepes(S.allapot, jk2.id, kortol);
+      try { M.nagyVegere(aktualisKor(), szam(S.allapot.beall.asztalLetszam, 3)); } catch (e) { }
         mentes(); render();
         ok(sz('kilepes_kesz', { nev: jk2.nev, kor: kortol, db: eredmeny.kivett }));
       }
@@ -4876,7 +4878,7 @@
   V._csipog = function () { return csipog(); };
 V._torzsValtozott = function () { return S.torzsValtozott || []; };
   V._torzsToroltek = function () { return S.torzsToroltek || []; };
-  V.VERZIO = '2.16';
+  V.VERZIO = '2.17';
   V._excelSorok = function () { return excelSorok(); };
   V._excelBiztHtml = function () { return excelBiztonsagiHtml(); };
   V._gsKuld = function (url) { return gsKuld(url); };
