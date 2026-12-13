@@ -423,6 +423,25 @@
       });
     },
 
+    /* Az asztalok sorrendje: KISEBB létszám elöl, a nagyobb (4 fős) a VÉGÉN.
+       Az asztalokat (a beírt eredményeikkel együtt) átszámozza 1-től.
+       A párosítást NEM változtatja meg. */
+    nagyVegere: function (kor, alapl) {
+      if (!kor || !kor.asztalok || kor.asztalok.length < 2) return 0;
+      function fo(a) {
+        return (a.szekek || []).filter(function (x) { return x !== null && x !== undefined; }).length;
+      }
+      var csere = 0;
+      var a = kor.asztalok;
+      for (var i = 0; i < a.length - 1; i++) {
+        for (var j = 0; j < a.length - 1 - i; j++) {
+          if (fo(a[j]) > fo(a[j + 1])) { var t = a[j]; a[j] = a[j + 1]; a[j + 1] = t; csere++; }
+        }
+      }
+      a.forEach(function (x, ix) { x.asztal = ix + 1; });
+      return csere;
+    },
+
     /* Ki játszik az adott körben: aki addig nem lépett ki. */
     aktivJatekosok: function (allapot, kor) {
       var ig = kor || 0;
