@@ -1067,7 +1067,7 @@
       });
       if (rangsor.length < 3) return { hiba: 'keves_aktiv' };
       var caps = M.asztalLetszamok(rangsor.length, szam(a.beall.asztalLetszam, 3), 'vegen');
-      e = M.sorsolKovetkezo(rangsor.map(function (s) { return s.id; }), caps);
+    e = M.sorsolKovetkezo(rangsor.map(function (s) { return s.id; }), caps, M.aktivJatekosok(S.allapot, S.allapot.korok.length + 1));
     }
     return { e: e, helycsere: helycsere };
   }
@@ -4876,7 +4876,7 @@
   V._csipog = function () { return csipog(); };
 V._torzsValtozott = function () { return S.torzsValtozott || []; };
   V._torzsToroltek = function () { return S.torzsToroltek || []; };
-  V.VERZIO = '2.15';
+  V.VERZIO = '2.16';
   V._excelSorok = function () { return excelSorok(); };
   V._excelBiztHtml = function () { return excelBiztonsagiHtml(); };
   V._gsKuld = function (url) { return gsKuld(url); };
