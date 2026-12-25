@@ -592,6 +592,8 @@
             '<input type="date" data-t="beall" data-mezo="datum" value="' + esc(b0.datum) + '"></label>' +
           '<label class="beall-mezo kicsi"><span class="mezo-felirat">' + esc(sz('mezo_korok')) + '</span>' +
             '<input class="mini-input" data-t="beall" data-mezo="korok" value="' + esc(b0.korok) + '"></label>' +
+          '<label class="beall-mezo kicsi"><span class="mezo-felirat">' + esc(sz('mezo_kezdo_osszeg')) + '</span>' +
+            '<input class="mini-input" data-t="beall" data-mezo="kezdoOsszeg" value="' + esc(b0.kezdoOsszeg === undefined ? '5' : b0.kezdoOsszeg) + '"></label>' +
         '</div>' +
         '<div id="hely-tippek" class="hely-tippek"></div>' +
         '<div class="kezdo-valasz">' +
@@ -1206,7 +1208,7 @@
   function penzJavaslat(asztal) {
     var e = asztal.eredmenyek || {};
     var szekek = (asztal.szekek || []).filter(function (x) { return x !== null && x !== undefined; });
-    var kell = 5 * szekek.length;
+    var kell = M.vartPenz(szekek.length, S.allapot.beall);
     var ossz = 0, uresDb = 0, uresId = null;
     szekek.forEach(function (id) {
       var x = e[id] || {};
@@ -2288,7 +2290,7 @@
         '<td><input class="penz-input bekuld-penz" type="text" inputmode="decimal" autocomplete="off" data-bekuld="' + i + '" value="' + (b.penzek[i] === undefined || b.penzek[i] === null ? '' : esc(b.penzek[i])) + '" placeholder="0,00"></td>' +
         '<td class="pont-cell" id="bekuld-pont-' + i + '">' + (bekuldPontok()[i] === undefined ? '·' : bekuldPontok()[i]) + '</td></tr>';
     }).join('');
-    var vart = 5 * b.kodok.length;
+    var vart = M.vartPenz(b.kodok.length, S.allapot.beall);
     return '<div class="bekuldo">' +
       '<h1>' + esc(sz('bekuld_aszta', { asztal: b.asztal, kor: b.kor })) + '</h1>' +
       '<p>' + esc(sz('bekuld_sugo')) + '</p>' +
@@ -2403,9 +2405,8 @@
 
         '<details class="beall-resz" data-dk="halado"' + nyitott('halado') + '><summary>' + esc(sz('beall_halado')) + '</summary>' +
           '<div class="beall-racs">' +
-            '<label class="beall-mezo kicsi"><span class="mezo-felirat">' + esc(sz('mezo_jatekok')) + sugoIkon('mezo_jatekok_tipp') + '</span>' +
-              '<input class="mini-input" data-t="beall" data-mezo="jatekokKoronkent" value="' + esc(b.jatekokKoronkent) + '"></label>' +
-            '<label class="beall-mezo kicsi"><span class="mezo-felirat">' + esc(sz('mezo_befizetes')) + sugoIkon('mezo_befizetes_tipp') + '</span>' +
+            '<label class="beall-mezo kicsi"><span class="mezo-felirat">' + esc(sz('mezo_kezdo_osszeg')) + sugoIkon('mezo_kezdo_osszeg_tipp') + '</span>' +
+              '<input class="mini-input" data-t="beall" data-mezo="kezdoOsszeg" value="' + esc(b.kezdoOsszeg === undefined ? '5' : b.kezdoOsszeg) + '"></label>' +
               '<input class="mini-input" data-t="beall" data-mezo="penzJatekonkent" value="' + esc(b.penzJatekonkent) + '"></label>' +
             '<label class="beall-mezo szeles"><span class="mezo-felirat">' + esc(sz('mezo_webcim')) + sugoIkon('webcim_mi') + '</span>' +
               '<input data-t="beall" data-mezo="webcim" value="' + esc(b.webcim || '') + '" placeholder="' + esc(sz('webcim_hely')) + '"></label>' +
@@ -4503,7 +4504,7 @@
       var lab2 = document.getElementById('bekuld-lab');
       if (lab2) {
         var ossz = S.bekuld.penzek.reduce(function (x, y) { return x + szam(y); }, 0);
-        var vart2 = 5 * S.bekuld.kodok.length;
+        var vart2 = M.vartPenz(S.bekuld.kodok.length, S.allapot.beall);
         var kesz2 = S.bekuld.penzek.filter(function (x) { return vanErtek(x); }).length;
         lab2.textContent = kesz2 === S.bekuld.kodok.length
           ? (Math.abs(ossz - vart2) < 0.005 ? sz('penz_rendben', { penz: penz(ossz) }) : sz('penz_hiba', { ossz: penz(ossz), vart: penz(vart2) }))
@@ -4879,7 +4880,7 @@
   V._csipog = function () { return csipog(); };
 V._torzsValtozott = function () { return S.torzsValtozott || []; };
   V._torzsToroltek = function () { return S.torzsToroltek || []; };
-  V.VERZIO = '2.18';
+  V.VERZIO = '2.19';
   V._excelSorok = function () { return excelSorok(); };
   V._excelBiztHtml = function () { return excelBiztonsagiHtml(); };
   V._gsKuld = function (url) { return gsKuld(url); };
