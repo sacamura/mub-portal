@@ -4767,7 +4767,7 @@
         try {
           global.localStorage.setItem('mub-adminroles', JSON.stringify({ full: [szerep], limited: [], kod: kod }));
         } catch (e) { }
-        render();
+      indit();            /* teljes újraindítás: kezelők + beállítások betöltése */
         return;
       }
       if (hiba) hiba.style.display = 'block';
@@ -4779,18 +4779,18 @@
     if (inp2 && inp2.addEventListener) inp2.addEventListener('keydown', function (ev) { if (ev.key === 'Enter') be(); });
     var u = c.querySelector ? c.querySelector('[data-t="kapu-ujra"]') : null;
     if (u && u.addEventListener) u.addEventListener('click', function () {
-      if (kezeloBejelentkezve()) { render(); } else if (u.textContent !== undefined) { u.textContent = 'Még nincs belépés'; }
+      if (kezeloBejelentkezve()) { indit(); } else if (u.textContent !== undefined) { u.textContent = 'Még nincs belépés'; }
     });
   }
 
   function indit() {
     if (!global.document) return;
+    S.allapot = Tarolo.betolt() || V.ujAllapot();
     /* ha nincs kezelői belépés, csak a kaput mutatjuk */
     var jl = global.location && global.location.protocol ? String(global.location.protocol) : '';
     if (global.localStorage && (jl === 'https:' || jl === 'http:')) {
       if (!kezeloBejelentkezve()) { belepesKapu(); return; }
     }
-    S.allapot = Tarolo.betolt() || V.ujAllapot();
     /* Ha a webes jelentkezők listája egy KORÁBBI versenyből maradt (nincs hozzá
        verseny-azonosító), indításkor töröljük – ne keveredjen a mai versenybe. */
     try {
@@ -4955,7 +4955,7 @@
   V._csipog = function () { return csipog(); };
 V._torzsValtozott = function () { return S.torzsValtozott || []; };
   V._torzsToroltek = function () { return S.torzsToroltek || []; };
-  V.VERZIO = '2.21';
+  V.VERZIO = '2.22';
   V._excelSorok = function () { return excelSorok(); };
   V._excelBiztHtml = function () { return excelBiztonsagiHtml(); };
   V._gsKuld = function (url) { return gsKuld(url); };
