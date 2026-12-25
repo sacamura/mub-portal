@@ -3429,6 +3429,7 @@
         '<button class="fo-gomb" data-t="uj-indit">' + esc(sz('uj_indit_gomb')) + '</button>' +
         '<button class="masod-gomb" data-t="uj-megse">' + esc(sz('megse')) + '</button>' +
       '</div>' +
+      '<label class="uj-torles-sor"><input type="checkbox" data-t="uj-torles"' + (d.torles ? ' checked' : '') + '> ' + esc(sz('uj_torles')) + '</label>' +
       '<p class="sugo">' + esc(sz('uj_sugo2')) + '</p>' +
       '</div></div>';
   }
@@ -3878,10 +3879,30 @@
     }
     if (t === 'ujverseny-igen' || t === 'uj-indit') {
       var dUj = S.ujDoboz || {};
+      /* a beírt értékeket MOST olvassuk ki az ablakból */
+      try {
+        var doboz = document.querySelector ? document.querySelector('.uj-doboz') : null;
+        if (doboz) {
+          var mezok = doboz.querySelectorAll('[data-t="uj-mezo"]');
+          for (var mi = 0; mi < mezok.length; mi++) {
+            var mk = mezok[mi].getAttribute('data-mezo');
+            if (mk) dUj[mk] = mezok[mi].value;
+          }
+          var torl = doboz.querySelector('[data-t="uj-torles"]');
+          if (torl && torl.checked) dUj.torles = true;
+        }
+      } catch (e) { }
       S.megerosites = null;
       S.ujDoboz = null;
       S.allapot.korok = [];
       S.allapot.aktualisKor = 0;
+      /* ha kérték: minden törlése – a játékosok listája is */
+      if (dUj.torles) {
+        S.allapot.jatekosok = [];
+        S.allapot.esemenyId = '';
+        S.allapot.beall.weblapJelentkezok = [];
+        S.allapot.beall.weblapVerseny = '';
+      }
       var b2 = S.allapot.beall;
       b2.nev = dUj.helyHu || '';
       b2.helyHu = dUj.helyHu || ''; b2.helySk = dUj.helySk || dUj.helyHu || '';
@@ -4955,7 +4976,7 @@
   V._csipog = function () { return csipog(); };
 V._torzsValtozott = function () { return S.torzsValtozott || []; };
   V._torzsToroltek = function () { return S.torzsToroltek || []; };
-  V.VERZIO = '2.22';
+  V.VERZIO = '2.23';
   V._excelSorok = function () { return excelSorok(); };
   V._excelBiztHtml = function () { return excelBiztonsagiHtml(); };
   V._gsKuld = function (url) { return gsKuld(url); };
