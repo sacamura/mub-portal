@@ -4663,7 +4663,7 @@
     'MUB-MARIAS-2027': 'master'       /* szervező / vészhelyzet */
   };
   function belepesKapu() {
-    var c = document.getElementById('app');
+    var c = document.getElementById('nezet') || document.getElementById('app');   /* a program ide rajzol */
     if (!c) return;
     c.innerHTML = '<div class="kapu">' +
       '<h1>MUB – Verseny vezérlő</h1>' +
@@ -4880,7 +4880,7 @@
   V._csipog = function () { return csipog(); };
 V._torzsValtozott = function () { return S.torzsValtozott || []; };
   V._torzsToroltek = function () { return S.torzsToroltek || []; };
-  V.VERZIO = '2.19';
+  V.VERZIO = '2.20';
   V._excelSorok = function () { return excelSorok(); };
   V._excelBiztHtml = function () { return excelBiztonsagiHtml(); };
   V._gsKuld = function (url) { return gsKuld(url); };
