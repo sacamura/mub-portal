@@ -3396,6 +3396,43 @@
     return '<div class="teszt-jelzo">' + esc(sz('teszt_verseny_jelzo')) + '</div>';
   }
 
+  /* „Új verseny" beállító ablak: dátum, hely, sorsolás, kezdő összeg, körök. */
+  function ujDobozHtml() {
+    var d = S.ujDoboz;
+    if (!d) return '';
+    return '<div class="uj-hatter"><div class="uj-doboz" role="dialog" aria-modal="true">' +
+      '<h2>' + esc(sz('uj_cim')) + '</h2>' +
+      '<p class="sugo">' + esc(sz('uj_sugo')) + '</p>' +
+      '<div class="beall-racs">' +
+        '<label class="beall-mezo"><span class="mezo-felirat">' + esc(sz('mezo_hely_hu')) + '</span>' +
+          '<input data-t="uj-mezo" data-mezo="helyHu" value="' + esc(d.helyHu) + '" autocomplete="off"></label>' +
+        '<label class="beall-mezo"><span class="mezo-felirat">' + esc(sz('mezo_hely_sk')) + '</span>' +
+          '<input data-t="uj-mezo" data-mezo="helySk" value="' + esc(d.helySk) + '" autocomplete="off"></label>' +
+        '<label class="beall-mezo"><span class="mezo-felirat">' + esc(sz('mezo_datum')) + '</span>' +
+          '<input type="date" data-t="uj-mezo" data-mezo="datum" value="' + esc(d.datum) + '"></label>' +
+        '<label class="beall-mezo kicsi"><span class="mezo-felirat">' + esc(sz('mezo_korok')) + '</span>' +
+          '<input class="mini-input" data-t="uj-mezo" data-mezo="korok" value="' + esc(d.korok) + '"></label>' +
+        '<label class="beall-mezo kicsi"><span class="mezo-felirat">' + esc(sz('mezo_kezdo_osszeg')) + '</span>' +
+          '<input class="mini-input" data-t="uj-mezo" data-mezo="kezdoOsszeg" value="' + esc(d.kezdoOsszeg) + '"></label>' +
+      '</div>' +
+      '<div class="kezdo-kerdes">' + esc(sz('kezdo_szabaly')) + '</div>' +
+      '<div class="valaszto-sor">' +
+        '<button class="valaszto-gomb' + (d.jatekmod === 'helycsere' ? '' : ' aktiv') + '" data-t="uj-mod" data-mod="svajci">' + esc(sz('mod_svajci_rovid')) + '</button>' +
+        '<button class="valaszto-gomb' + (d.jatekmod === 'helycsere' ? ' aktiv' : '') + '" data-t="uj-mod" data-mod="helycsere">' + esc(sz('mod_helycsere_rovid')) + '</button>' +
+      '</div>' +
+      '<div class="kezdo-kerdes kezdo-kerdes-2">' + esc(sz('kezdo_kiemelt')) + '</div>' +
+      '<div class="valaszto-sor">' +
+        '<button class="valaszto-gomb' + (d.kiemeltVedelem ? ' aktiv' : '') + '" data-t="uj-ved" data-ertek="1">' + esc(sz('kezdo_kiemelt_kulon')) + '</button>' +
+        '<button class="valaszto-gomb' + (d.kiemeltVedelem ? '' : ' aktiv') + '" data-t="uj-ved" data-ertek="0">' + esc(sz('kezdo_kiemelt_egyutt')) + '</button>' +
+      '</div>' +
+      '<div class="nevezes-sor" style="margin-top:1rem">' +
+        '<button class="fo-gomb" data-t="uj-indit">' + esc(sz('uj_indit_gomb')) + '</button>' +
+        '<button class="masod-gomb" data-t="uj-megse">' + esc(sz('megse')) + '</button>' +
+      '</div>' +
+      '<p class="sugo">' + esc(sz('uj_sugo2')) + '</p>' +
+      '</div></div>';
+  }
+
   function render() {
     var c = document.getElementById('nezet');
     if (!c || !S.allapot) return;
@@ -3432,7 +3469,8 @@
       S.folytatasUzenet = '';
     }
     c.innerHTML = tesztJelzo() + fej + lepes + torzs +
-      (S.uzenet ? '<div class="uzenet ' + S.uzenetTipus + '">' + esc(S.uzenet) + '</div>' : '');
+      (S.uzenet ? '<div class="uzenet ' + S.uzenetTipus + '">' + esc(S.uzenet) + '</div>' : '') +
+      ujDobozHtml();
 
     var nyomtatTerulet = document.getElementById('nyomtat-terulet');
     if (nyomtatTerulet) {
@@ -3826,15 +3864,52 @@
       return;
     }
     if (t === 'megerosites-nem') { S.megerosites = null; render(); return; }
-    if (t === 'ujverseny') { S.megerosites = { t: 'ujverseny' }; render(); return; }
-    if (t === 'ujverseny-igen') {
+    if (t === 'ujverseny') {
+      var bUj = S.allapot.beall;
+      S.ujDoboz = {
+        helyHu: '', helySk: '',      /* új verseny: a helyet és a dátumot újra kell megadni */
+        datum: '', korok: bUj.korok || 5,
+        kezdoOsszeg: (bUj.kezdoOsszeg === undefined ? 5 : bUj.kezdoOsszeg),
+        jatekmod: bUj.jatekmod || 'svajci',
+        kiemeltVedelem: !!bUj.kiemeltVedelem
+      };
+      render();
+      return;
+    }
+    if (t === 'ujverseny-igen' || t === 'uj-indit') {
+      var dUj = S.ujDoboz || {};
       S.megerosites = null;
+      S.ujDoboz = null;
       S.allapot.korok = [];
       S.allapot.aktualisKor = 0;
-      S.allapot.beall.nev = ''; S.allapot.beall.datum = ''; S.allapot.beall.hely = '';
-      S.allapot.beall.helyHu = ''; S.allapot.beall.helySk = '';
+      var b2 = S.allapot.beall;
+      b2.nev = dUj.helyHu || '';
+      b2.helyHu = dUj.helyHu || ''; b2.helySk = dUj.helySk || dUj.helyHu || '';
+      b2.hely = b2.helyHu || '';
+      b2.datum = dUj.datum || '';
+      b2.korok = szam(dUj.korok, 5);
+      b2.kezdoOsszeg = szam(dUj.kezdoOsszeg, 5);
+      b2.jatekmod = (dUj.jatekmod === 'helycsere') ? 'helycsere' : 'svajci';
+      b2.kiemeltVedelem = !!dUj.kiemeltVedelem;
+      b2.kezdesKesz = true;
       mentes(); render();
       ok(sz('uj_verseny_kesz'));
+      return;
+    }
+    if (t === 'uj-megse') { S.ujDoboz = null; render(); return; }
+    if (t === 'uj-mezo') {
+      if (S.ujDoboz) {
+        var mm = cel.getAttribute('data-mezo');
+        if (mm) S.ujDoboz[mm] = cel.value;
+      }
+      return;
+    }
+    if (t === 'uj-mod') {
+      if (S.ujDoboz) { S.ujDoboz.jatekmod = cel.getAttribute('data-mod') === 'helycsere' ? 'helycsere' : 'svajci'; render(); }
+      return;
+    }
+    if (t === 'uj-ved') {
+      if (S.ujDoboz) { S.ujDoboz.kiemeltVedelem = cel.getAttribute('data-ertek') === '1'; render(); }
       return;
     }
     if (t === 'keso-be') {
@@ -4880,7 +4955,7 @@
   V._csipog = function () { return csipog(); };
 V._torzsValtozott = function () { return S.torzsValtozott || []; };
   V._torzsToroltek = function () { return S.torzsToroltek || []; };
-  V.VERZIO = '2.20';
+  V.VERZIO = '2.21';
   V._excelSorok = function () { return excelSorok(); };
   V._excelBiztHtml = function () { return excelBiztonsagiHtml(); };
   V._gsKuld = function (url) { return gsKuld(url); };
