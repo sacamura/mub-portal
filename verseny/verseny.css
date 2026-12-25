@@ -1120,3 +1120,10 @@ body.tema-zold .ora-szunet-mod .ora-cim{color:#ffd166}
 .nagy-sav{display:flex;gap:12px;align-items:center;flex-wrap:wrap;background:#fff8e6;
   border:1.5px solid #ecd9a6;border-radius:10px;padding:8px 12px;margin:0 0 10px;color:#7a6420}
 .nagy-sav b{font-weight:800}
+
+/* uj-doboz: új verseny beállító ablak */
+.uj-hatter{position:fixed;inset:0;background:rgba(20,30,40,.45);display:flex;align-items:flex-start;
+  justify-content:center;padding:4vh 12px;overflow:auto;z-index:100}
+.uj-doboz{background:#fff;border:1px solid #dbe6f0;border-radius:14px;padding:18px 22px;max-width:720px;width:100%;
+  box-shadow:0 12px 40px rgba(10,25,40,.25)}
+.uj-doboz h2{margin:0 0 .4rem;font-size:1.35rem}
