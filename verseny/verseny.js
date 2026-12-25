@@ -28,7 +28,8 @@
     nev: '', datum: '', hely: '',
     korok: 5,                 // hány körös a verseny
     asztalLetszam: 3,         // hányan ülnek egy asztalnál (alapesetben)
-    jatekokKoronkent: 5,      // egy körben hány játékot játszanak
+    kezdoOsszeg: 5,           // mennyi a kezdő összeg (€ / fő / kör) – ez adja az asztal pénzét
+  jatekokKoronkent: 5,      // egy körben hány játékot játszanak
     penzJatekonkent: 1,       // egy játékban egy játékos befizetése
     sorsolasSeed: 1,          // ebből számol a sorsolás (visszakereshető!)
     tiebreak: 'pont,penz,otos,legjobbKor,kod',
@@ -174,7 +175,18 @@
     },
 
     /* Egy asztal elvárt összegei. */
-    vartPenz: function (helyek, beall) { return szam(beall.jatekokKoronkent, 5) * szam(beall.penzJatekonkent, 1) * helyek; },
+    /* Egy asztalon a befizetett pénz: kezdő összeg × játékosok száma.
+       (Ha a régi beállítás van megadva kezdő összeg nélkül, abból számol.) */
+    vartPenz: function (helyek, beall) {
+      beall = beall || {};
+      var k;
+      if (beall.kezdoOsszeg !== undefined && beall.kezdoOsszeg !== null && beall.kezdoOsszeg !== '') {
+        k = szam(beall.kezdoOsszeg, 5);
+      } else {
+        k = szam(beall.jatekokKoronkent, 5) * szam(beall.penzJatekonkent, 1);
+      }
+      return Math.round(k * helyek * 100) / 100;
+    },
     vartPont: function (helyek) { return helyek <= 1 ? 5 : 3 * helyek; },
 
     /* 1. kör sorsolása. vedelem = false -> tiszta véletlen (a régi sorsolás),
