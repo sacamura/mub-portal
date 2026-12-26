@@ -34,7 +34,7 @@
     sorsolasSeed: 1,          // ebből számol a sorsolás (visszakereshető!)
     tiebreak: 'pont,penz,otos,legjobbKor,kod',
     pontAuto: true,           // a pontot a pénz sorrendjéből számolja
-    kiemeltVedelem: false,    // alapból a kiemeltek is ülhetnek együtt (a régi, teljesen véletlen sorsolás)
+    kiemeltVedelem: true,     // alapból a kiemeltek KÜLÖN asztalra kerülnek (ha valaki nem kéri, kikapcsolható)
     nyelv: 'hu',              // a kezelő felület nyelve (alapból magyar)
     nyelvKivetites: 'mind',   // a kivetített/nyomtatott felületek nyelve (alapból magyar + szlovák)
     negyFosHely: 'vegen',     // a 4 fős asztal(ok) helye: vegen | elol | szetszorva
