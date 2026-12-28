@@ -2717,12 +2717,12 @@
       var osszPenz = 0, osszPont = 0;
       for (var k = 0; k < sorokSzama; k++) {
         var e = (perKor[p.id] || [])[k] || {};
-        sor += '<td class="penz">' + excelSzam(e.penz, true) + '</td>' +
+        sor += '<td class="penz">' + (e.penz === null || e.penz === undefined ? '' : (Math.round(Number(e.penz) * 100) / 100)) + '</td>' +
           '<td class="kozep">' + excelSzam(e.pont, false) + '</td>';
         if (e.penz !== null && e.penz !== undefined) osszPenz += Number(e.penz);
         if (e.pont !== null && e.pont !== undefined) osszPont += Number(e.pont);
       }
-      sor += '<td class="penz ossz">' + excelSzam(osszPenz, true) + '</td>' +
+      sor += '<td class="penz ossz">' + (Math.round(osszPenz * 100) / 100) + '</td>' +
         '<td class="kozep ossz">' + excelSzam(osszPont, false) + '</td></tr>';
       return sor;
     }).join('');
@@ -3202,12 +3202,12 @@
       var osszP = 0, osszE = 0;
       for (var k = 0; k < 5; k++) {
         var e2 = (perKor[j.id] || [])[k] || {};
-        sor.push(e2.penz === null || e2.penz === undefined ? '' : penz(e2.penz).replace('.', ','));
+        sor.push(e2.penz === null || e2.penz === undefined ? '' : (Math.round(Number(e2.penz) * 100) / 100));
         sor.push(e2.pont === null || e2.pont === undefined ? '' : e2.pont);
         if (e2.penz) osszE += Number(e2.penz);
         if (e2.pont) osszP += Number(e2.pont);
       }
-      sor.push(penz(Math.round(osszE * 100) / 100).replace('.', ','));   /* O: Σ€ – vesszős szöveg */
+      sor.push(Math.round(osszE * 100) / 100);     /* O: Σ€ – szám */
       sor.push(osszP);                             /* P: Σpont */
       ki.push(sor);
     });
@@ -3238,7 +3238,10 @@
       return '<tr>' + '<td>' + ''.replace('', '') + '</td>' +
         sor.map(function (v, i) {
           if (i === 2) return '<td>' + esc(v) + '</td>';
-          if (i === 3) return '<td>' + esc(v) + '</td>';
+    /* pénz oszlopok: 4,6,8,10,12 (kör €) és 14 (Σ€) → szám, két tizedessel */
+    if (i >= 3 && i <= 13 && (i % 2 === 1)) {   /* € oszlopok: 3,5,7,9,11 (kör) és 13 (Σ) */
+      return '<td style="text-align:right;mso-number-format:\'0\.00\'">' + esc(v === '' || v === null || v === undefined ? '' : v) + '</td>';
+    }
           return '<td>' + esc(v === '' || v === null || v === undefined ? '' : v) + '</td>';
         }).join('') + '</tr>';
     }).join('');
@@ -4985,7 +4988,7 @@
   V._csipog = function () { return csipog(); };
 V._torzsValtozott = function () { return S.torzsValtozott || []; };
   V._torzsToroltek = function () { return S.torzsToroltek || []; };
-  V.VERZIO = '2.26';
+  V.VERZIO = '2.27';
   V._excelSorok = function () { return excelSorok(); };
   V._excelBiztHtml = function () { return excelBiztonsagiHtml(); };
   V._gsKuld = function (url) { return gsKuld(url); };
