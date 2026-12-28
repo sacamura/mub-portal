@@ -3211,6 +3211,15 @@
       sor.push(osszP);                             /* P: Σpont */
       ki.push(sor);
     });
+  /* SORREND: legtöbb pont elöl, egyenlő pontnál a legtöbb pénz dönt. */
+  ki.sort(function (a, b) {
+    var pa = Number(a[14]) || 0, pb = Number(b[14]) || 0;
+    if (pb !== pa) return pb - pa;
+    var ea = Number(String(a[13]).replace(',', '.')) || 0;
+    var eb = Number(String(b[13]).replace(',', '.')) || 0;
+    if (eb !== ea) return eb - ea;
+    return String(a[2] || '').localeCompare(String(b[2] || ''), 'hu');
+  });
     return ki;
   }
 
@@ -4976,7 +4985,7 @@
   V._csipog = function () { return csipog(); };
 V._torzsValtozott = function () { return S.torzsValtozott || []; };
   V._torzsToroltek = function () { return S.torzsToroltek || []; };
-  V.VERZIO = '2.25';
+  V.VERZIO = '2.26';
   V._excelSorok = function () { return excelSorok(); };
   V._excelBiztHtml = function () { return excelBiztonsagiHtml(); };
   V._gsKuld = function (url) { return gsKuld(url); };
