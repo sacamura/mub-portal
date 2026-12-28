@@ -3207,7 +3207,7 @@
         if (e2.penz) osszE += Number(e2.penz);
         if (e2.pont) osszP += Number(e2.pont);
       }
-      sor.push(Math.round(osszE * 100) / 100);     /* O: Σ€ */
+      sor.push(penz(Math.round(osszE * 100) / 100).replace('.', ','));   /* O: Σ€ – vesszős szöveg */
       sor.push(osszP);                             /* P: Σpont */
       ki.push(sor);
     });
@@ -4976,7 +4976,7 @@
   V._csipog = function () { return csipog(); };
 V._torzsValtozott = function () { return S.torzsValtozott || []; };
   V._torzsToroltek = function () { return S.torzsToroltek || []; };
-  V.VERZIO = '2.24';
+  V.VERZIO = '2.25';
   V._excelSorok = function () { return excelSorok(); };
   V._excelBiztHtml = function () { return excelBiztonsagiHtml(); };
   V._gsKuld = function (url) { return gsKuld(url); };
