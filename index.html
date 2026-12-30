@@ -860,7 +860,7 @@ try{ db = logWrapDb(db); }catch(e){ /* régi böngésző: marad a naplózás né
 
   /* A weblap változatának száma. Minden feltöltésnél eggyel feljebb lép,
      így egy pillantással látszik, hogy a frissítés megérkezett-e (Ctrl+F5 után). */
-  var BUILD = 115;
+  var BUILD = 116;
   var BUILD_DATE = '2026-11-15';
 
   /* A régi weblap (Google Sites) címe — a láblécben és a galéria súgójában is ez szerepel. */
@@ -5025,6 +5025,7 @@ try{ db = logWrapDb(db); }catch(e){ /* régi böngésző: marad a naplózás né
         CACHE.registrations = null;
         done();
         if(okN){
+          hits.forEach(function(h){ forgetLocalIfWithdrawn(h.id); });
           alert(T('A jelentkezés visszavonva.','Prihláška bola zrušená.'));
           resetRegForm();
         } else {
@@ -5036,6 +5037,17 @@ try{ db = logWrapDb(db); }catch(e){ /* régi böngésző: marad a naplózás né
       done();
       alert(T('Nem sikerült betölteni a jelentkezőket: ','Nepodarilo sa načítať prihlásených: ') + err.message);
     });
+  }
+  /* Ha a visszavont bejegyzés az, amit ez a gép megjegyzett („legutóbbi jelentkezés”),
+     felejtsük el — különben a jelentkezési lapon még azt írná, hogy már jelentkezett. */
+  function forgetLocalIfWithdrawn(id){
+    try{
+      var sv = loadLastReg();
+      if(sv && sv.id && String(sv.id) === String(id)){
+        clearLastReg();
+        lastRegId = null;
+      }
+    }catch(e){}
   }
   /* Kijelentkezés a versenyről a nyilvános jelentkezői listán.
      Szándékos, kétlépéses művelet: előbb a „Kijelentkezés” gomb, utána egy
@@ -5076,6 +5088,7 @@ try{ db = logWrapDb(db); }catch(e){ /* régi böngésző: marad a naplózás né
         return;
       }
       removeMyReg(id, '', '');
+      forgetLocalIfWithdrawn(id);
       invalidate('registrations');
       CACHE.registrations = null;
       /* Maradjunk ugyanazon az oldalon, ahonnan a kijelentkezés indult. */
@@ -5630,7 +5643,7 @@ try{ db = logWrapDb(db); }catch(e){ /* régi böngésző: marad a naplózás né
                   : '<span class="meta">'+esc(T('Ez a jelentkezés már nincs a listán (a szervező törölhette).','Táto prihláška už nie je v zozname (organizátor ju mohol zmazať).'))+'</span>')+'</div>'
               + '<div class="myreg-btns">'
               + (live
-                  ? '<button type="button" class="btn sm secondary" onclick="MUB.askWithdrawReg(\''+jsq(live.id)+'\',\''+jsq(live.name||m.name||'')+'\')">'+esc(T('Kijelentkezés','Odhlásenie'))+'</button>'
+                  ? '<button type="button" class="btn sm secondary" onclick="MUB.askWithdrawReg(\''+jsq(live.id)+'\',\''+jsq(live.name||m.name||'')+'\',\''+jsq(title)+'\',\''+jsq(shortCodeOf(live.code||m.code||''))+'\')">'+esc(T('Kijelentkezés','Odhlásenie'))+'</button>'
                   : '<button type="button" class="btn sm secondary" onclick="MUB.forgetMyReg(\''+jsq(m.id)+'\',\''+jsq(m.tid)+'\',\''+jsq(m.code)+'\')">'+esc(T('Törlés a saját listámból','Odstrániť z môjho zoznamu'))+'</button>')
               + (t ? ' <a class="btn sm secondary" href="#naptar">'+esc(T('A versenynaptárban','V kalendári turnajov'))+'</a>' : '')
               + '</div></div>';
