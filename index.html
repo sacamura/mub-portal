@@ -860,7 +860,7 @@ try{ db = logWrapDb(db); }catch(e){ /* régi böngésző: marad a naplózás né
 
   /* A weblap változatának száma. Minden feltöltésnél eggyel feljebb lép,
      így egy pillantással látszik, hogy a frissítés megérkezett-e (Ctrl+F5 után). */
-  var BUILD = 114;
+  var BUILD = 115;
   var BUILD_DATE = '2026-11-15';
 
   /* A régi weblap (Google Sites) címe — a láblécben és a galéria súgójában is ez szerepel. */
@@ -4994,6 +4994,7 @@ try{ db = logWrapDb(db); }catch(e){ /* régi böngésző: marad a naplózás né
       var hits = [];
       snap.forEach(function(d){
         var v = d.data() || {};
+        if(v.withdrawn === true) return;      /* már visszavonva — nem él */
         var code = shortCodeOf(String(v.code||'').replace(/\s+/g, ''));
         var name = String(v.name||'').trim();
         var nameKey = normNameKey(name);
@@ -5521,6 +5522,8 @@ try{ db = logWrapDb(db); }catch(e){ /* régi böngésző: marad a naplózás né
       var kodFoglalt = '';
       snap.forEach(function(d){
         var o = d.data() || {};
+        /* a visszavont jelentkezés nem él: nem számít sem duplikátumnak, sem létszámnak */
+        if(o.withdrawn === true) return;
         already++;
         if(egyszerus(o.name) === nameK){ dup = true; dupNev = String(o.name || ''); }
         if(code && String(shortCodeOf(String(o.code || ''))) === String(code)){
@@ -8310,7 +8313,11 @@ A pénz a játék alatt lehet oszlopokban, de az utolsó játék előtt a tulajd
   if(window.addEventListener) window.addEventListener('afterprint', endPrinting);
   function renderRegList(){
     db.collection('registrations').where('tournamentId','==',regPickTid).get().then(function(snap){
-      var regs = []; snap.forEach(function(d){ regs.push(Object.assign({id:d.id}, d.data())); });
+      var regs = []; snap.forEach(function(d){
+        var o = d.data() || {};
+        if(o.withdrawn === true) return;       /* visszavont — nem él */
+        regs.push(Object.assign({id:d.id}, o));
+      });
       /* Alapból névsorban; a jelentkezés ideje szerint is rendezhető. */
       regs.sort(function(a,b){
         if(regSort === 'time'){
