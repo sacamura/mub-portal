@@ -863,7 +863,7 @@ try{ db = logWrapDb(db); }catch(e){ /* régi böngésző: marad a naplózás né
 
   /* A weblap változatának száma. Minden feltöltésnél eggyel feljebb lép,
      így egy pillantással látszik, hogy a frissítés megérkezett-e (Ctrl+F5 után). */
-  var BUILD = 119;
+  var BUILD = 120;
   var BUILD_DATE = '2026-11-15';
 
   /* A régi weblap (Google Sites) címe — a láblécben és a galéria súgójában is ez szerepel. */
@@ -5323,6 +5323,25 @@ try{ db = logWrapDb(db); }catch(e){ /* régi böngésző: marad a naplózás né
     });
     return best;
   }
+  /* Az azonosító tulajdonosa a nyilvántartásban (beépített névsor + adatbázis). */
+  function ownerOfCode(code){
+    var c = String(shortCodeOf(String(code == null ? '' : code))).trim();
+    if(!c) return null;
+    var all = rosterPlayers().concat((CACHE && CACHE.players) || []);
+    for(var i = 0; i < all.length; i++){
+      var p = all[i];
+      if(!p) continue;
+      if(String(shortCodeOf(String(p.code || p.nfcCode || ''))) === c) return p;
+    }
+    return null;
+  }
+  /* A megadott név ehhez az azonosítóhoz tartozik-e? (szigorú: vezeték- és keresztnév is) */
+  function nameFitsCode(name, code){
+    var all = rosterPlayers().concat((CACHE && CACHE.players) || []);
+    var m = findPlayerStrict(all, name);
+    if(!m) return false;
+    return String(shortCodeOf(String(m.code || m.nfcCode || ''))) === String(shortCodeOf(String(code == null ? '' : code)));
+  }
   function lookupName(v){
     var codeEl = document.getElementById('f-code');
     var nameEl = document.getElementById('f-name');
@@ -5335,7 +5354,7 @@ try{ db = logWrapDb(db); }catch(e){ /* régi böngésző: marad a naplózás né
       var id = m ? shortCodeOf(String(m.code || m.nfcCode || '')) : '';
       if(m && id){
         var cur = String(codeEl.value || '').trim();
-        if(!cur || codeEl.getAttribute('data-auto') === '1'){
+        if(!cur || codeEl.getAttribute('data-auto') === '1' || String(shortCodeOf(cur)) !== String(id)){
           codeEl.value = id;
           if(codeEl.setAttribute) codeEl.setAttribute('data-auto', '1');
           codeTakenHint(id);
@@ -5345,15 +5364,30 @@ try{ db = logWrapDb(db); }catch(e){ /* régi böngésző: marad a naplózás né
           hint.textContent = T('Azonosító: ','ID: ') + id + ' — ' + T('kitöltöttük a mezőt. Ha nem jó, írja át.','doplnili sme do poľa. Ak nie je správne, prepíšte.');
         }
       } else {
-        /* ha a kódot a névből töltöttük ki, de a név már nem található: töröljük */
-        if(codeEl.getAttribute && codeEl.getAttribute('data-auto') === '1'){
+        /* A beírt név nem található a nyilvántartásban. Ha a kódmezőben olyan azonosító áll,
+           ami MÁS emberhez tartozik → töröljük: más nevével nem lehet jelentkezni. */
+        var curCode = shortCodeOf(String(codeEl.value || '').replace(/\s+/g, ''));
+        var own = curCode ? ownerOfCode(curCode) : null;
+        if(own){
           codeEl.value = '';
-          codeEl.setAttribute('data-auto', '');
+          if(codeEl.setAttribute) codeEl.setAttribute('data-auto', '');
           codeTakenHint('');
-        }
-        if(hint){
-          hint.hidden = false;
-          hint.textContent = T('Ezt a nevet nem találom a nyilvántartásban — írja be a kártyáján lévő azonosítót is, vagy szóljon a szervezőnek.','Toto meno sa v evidencii nenašlo — zadajte aj identifikačné číslo z karty alebo sa obráťte na organizátora.');
+          if(hint){
+            hint.hidden = false;
+            hint.textContent = T('A(z) ','ID ') + curCode + T(' azonosító ',' patrí ') + String(own.name || '') + T(' nevéhez tartozik, nem ehhez a névhez: ',' — nie tomuto menu: ') + q
+              + '. ' + T('Más nevével nem lehet jelentkezni, ezért a kódot töröltük. Ha Ön ez a személy, írja be az ő nevét; ha nem, kérjen saját azonosítót a szervezőtől.',
+                          'S menom inej osoby sa prihlásiť nedá, preto sme kód vymazali. Ak ste to vy, napíšte jeho meno; ak nie, požiadajte organizátora o vlastné číslo.');
+          }
+        } else {
+          if(codeEl.getAttribute && codeEl.getAttribute('data-auto') === '1'){
+            codeEl.value = '';
+            codeEl.setAttribute('data-auto', '');
+            codeTakenHint('');
+          }
+          if(hint){
+            hint.hidden = false;
+            hint.textContent = T('Ezt a nevet nem találom a nyilvántartásban — írja be a kártyáján lévő azonosítót is, vagy szóljon a szervezőnek.','Toto meno sa v evidencii nenašlo — zadajte aj identifikačné číslo z karty alebo sa obráťte na organizátora.');
+          }
         }
       }
     });
@@ -5533,6 +5567,15 @@ try{ db = logWrapDb(db); }catch(e){ /* régi böngésző: marad a naplózás né
               'Dvaja rôzni ľudia nemôžu mať rovnaké identifikačné číslo. Ak ste to vy, komu patrí, pri mene je chyba; ak nie, požiadajte organizátora o iné číslo.')
           + ' ' + T('Biztosan így küldi be?','Naozaj to chcete odoslať?'));
         if(!okK){ elutasit(); return; }
+      }
+      /* Az azonosító a nyilvántartás szerint egy emberhez tartozik: más névvel nem lehet jelentkezni. */
+      if(code && ownerOfCode(code) && !nameFitsCode(name, code)){
+        elutasit();
+        var ownP = ownerOfCode(code);
+        alert(T('A(z) ','ID ') + code + T(' azonosító ',' patrí ') + String(ownP.name || '') + T(' nevéhez tartozik, nem ehhez a névhez: ',' — nie tomuto menu: ') + name + '. '
+          + T('Más nevével nem lehet jelentkezni. Ha elírás van, javítsa a nevet; ha Ön ez a személy, a saját azonosítójával jelentkezzen.',
+              'S menom inej osoby sa prihlásiť nedá. Ak je to chyba, opravte meno; ak ste tá osoba, prihláste sa svojím číslom.'));
+        return;
       }
       /* Egy ember egy versenyre csak EGYSZER jelentkezhet: a másodikat nem engedjük. */
       if(dup){
