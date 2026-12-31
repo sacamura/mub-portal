@@ -363,6 +363,9 @@
   .wdc-sub{display:block; font-size:1rem; color:var(--ink-soft); margin-bottom:.15rem}
   .wdc-q{display:block; margin-top:.7rem; font-size:1.02rem}
   .duptaken{border:2px solid var(--danger); background:var(--surface); color:var(--ink); margin:.2rem 0 .8rem}
+  .reghowto{margin-top:1rem; border-top:1px solid var(--border); padding-top:.7rem}
+  .reghowto .hintline{margin:.25rem 0 .7rem}
+  .rs-mark{font-size:2.2rem; line-height:1; text-align:center; color:var(--accent-strong); margin:.1rem 0 .3rem}
   .duptaken strong{color:var(--danger)}
   .whobox[open]>summary{border-bottom:1px solid var(--border)}
   .whobox .table-wrap{padding:.2rem .7rem .7rem}
@@ -860,7 +863,7 @@ try{ db = logWrapDb(db); }catch(e){ /* régi böngésző: marad a naplózás né
 
   /* A weblap változatának száma. Minden feltöltésnél eggyel feljebb lép,
      így egy pillantással látszik, hogy a frissítés megérkezett-e (Ctrl+F5 után). */
-  var BUILD = 116;
+  var BUILD = 118;
   var BUILD_DATE = '2026-11-15';
 
   /* A régi weblap (Google Sites) címe — a láblécben és a galéria súgójában is ez szerepel. */
@@ -1758,6 +1761,8 @@ try{ db = logWrapDb(db); }catch(e){ /* régi böngésző: marad a naplózás né
     /* A lájk-számok betöltése és a gombok frissítése (a rajzolás után). */
     loadLikes(function(){ refreshAllLikes(); });
     var route = currentRoute();
+    /* másik oldalra lépve a jelentkezés sikeres/szerkesztő állapota nem marad meg */
+    if(route !== 'jelentkezes'){ regSuccess = null; regEditing = null; }
     var routeChanged = (route !== lastRenderedRoute);
     lastRenderedRoute = route;
     var el = document.getElementById('view');
@@ -1772,7 +1777,7 @@ try{ db = logWrapDb(db); }catch(e){ /* régi böngésző: marad a naplózás né
     if(route==='naptar') return renderCalendar(el);
     if(route==='galeria') return renderGallery(el);
     if(route==='jelentkezes') return renderRegPage('reg');
-    if(route==='jelentkezesaim') return renderRegPage('my');
+    if(route==='jelentkezesaim') return renderRegPage('reg');
     if(route==='jelentkezok') return renderRegPage('who');
     if(route==='eredmenyek') return renderResults(el);
     if(route==='statisztika') return renderStats(el);
@@ -5110,13 +5115,12 @@ try{ db = logWrapDb(db); }catch(e){ /* régi böngésző: marad a naplózás né
       + '<button type="button" class="btn secondary" id="wdc-skip" onclick="MUB.cancelWithdrawReg()">'+esc(T('Mégsem','Zrušiť'))+'</button>'
       + '</div></div></div>';
   }
-  /* Egy oldal, három fül: jelentkezés · ki jelentkezett · az én jelentkezéseim.
+  /* Egy oldal, két fül: jelentkezés · ki jelentkezett.
      A régi címek (#jelentkezok, #jelentkezesaim) is ide vezetnek, a megfelelő füllel. */
   function regTabsHtml(tab){
     var items = [
       ['jelentkezes', 'reg', 'Jelentkezés', 'Prihlásenie'],
-      ['jelentkezok', 'who', 'Ki jelentkezett?', 'Kto sa prihlásil?'],
-      ['jelentkezesaim', 'my', 'Az én jelentkezéseim', 'Moje prihlášky']
+      ['jelentkezok', 'who', 'Ki jelentkezett?', 'Kto sa prihlásil?']
     ];
     return '<nav class="tabs noprint" aria-label="'+esc(T('Jelentkezés részei','Časti prihlásenia'))+'">'
       + items.map(function(it){
@@ -5129,16 +5133,46 @@ try{ db = logWrapDb(db); }catch(e){ /* régi böngésző: marad a naplózás né
     try { loadAllPlayers(function(ps){ setRefNames(ps); }); } catch(e) {}
     var el = document.getElementById('view');
     if(!el) return;
-    var bodyId = (tab === 'who') ? 'who-body' : (tab === 'my' ? 'myreg-body' : 'reg-body');
+    var bodyId = (tab === 'who') ? 'who-body' : 'reg-body';
     el.innerHTML = '<h1 class="page-title">'+esc(T('Jelentkezés','Prihlásenie'))+'</h1>' + rule() + regTabsHtml(tab)
       + '<div id="'+bodyId+'">'+esc(T('Betöltés…','Načítava sa…'))+'</div>';
-    if(tab === 'who') fillRegistrations();
-    else if(tab === 'my') fillMyRegistrations();
+    if(tab === 'who'){ regSuccess = null; regEditing = null; fillRegistrations(); }
     else fillRegister();
   }
   function renderRegister(){ renderRegPage('reg'); }
   function renderRegistrations(){ renderRegPage('who'); }
   function renderMyRegistrations(){ renderRegPage('my'); }
+  /* Az egyszerű jelentkezés: verseny kiválasztása → két mező (azonosító kód, név)
+     → elküldés → előugró visszajelzés a sikeres jelentkezésről. */
+  var regSuccess = null;   /* { id, name, code, tour } — sikeres jelentkezés adatai */
+  var regEditing = null;   /* { id, name, code } — éppen módosítás alatt */
+  function regSuccessHtml(){
+    var s = regSuccess || {};
+    return '<div id="reg-success" class="cbox" role="dialog" aria-modal="true" aria-labelledby="rs-title">'
+      + '<div class="cbox-card">'
+      + '<div class="rs-mark" aria-hidden="true">✓</div>'
+      + '<h2 class="cbox-title" id="rs-title">' + esc(T('Sikeresen jelentkezett!','Úspešne ste prihlásený!')) + '</h2>'
+      + '<p class="cbox-text wdc-box">'
+      + '<span class="wdc-who">' + esc(s.name || '') + '</span>'
+      + (s.code ? '<span class="wdc-sub">' + esc(T('azonosító: ','ID: ')) + esc(s.code) + '</span>' : '')
+      + '<span class="wdc-sub">' + esc(s.tour || '') + '</span>'
+      + '</p>'
+      + '<p class="meta">' + esc(T('Ezzel a névvel és azonosítóval került fel a jelentkezők listájára. Ha elírás van, itt javíthatja.','S týmto menom a ID ste na zozname prihlásených. Ak je tam chyba, tu ju môžete opraviť.')) + '</p>'
+      + '<div class="cbox-btns">'
+      + '<button type="button" class="btn secondary" onclick="MUB.editRegSuccess()">' + esc(T('Szerkesztés','Upraviť')) + '</button>'
+      + '<button type="button" class="btn" onclick="MUB.newRegAfterSuccess()">' + esc(T('Új jelentkezés','Nová prihláška')) + '</button>'
+      + '</div></div></div>';
+  }
+  function editRegSuccess(){
+    if(!regSuccess) return;
+    regEditing = { id: regSuccess.id, name: regSuccess.name, code: regSuccess.code };
+    regSuccess = null;
+    renderRegister(document.getElementById('view'));
+  }
+  function newRegAfterSuccess(){
+    regSuccess = null; regEditing = null;
+    renderRegister(document.getElementById('view'));
+  }
   function fillRegister(){
     loadTournaments(function(ts){
       loadRegistrations(function(regs){
@@ -5150,16 +5184,13 @@ try{ db = logWrapDb(db); }catch(e){ /* régi böngésző: marad a naplózás né
       var open = ts.filter(regAllowed).sort(byDateAsc);
       /* A megtelt versenyeket megemlítjük, hogy lássa, miért nem választható. */
       var fullTours = ts.filter(function(t){ return regOpenNow(t) && tourFull(t); }).sort(byDateAsc);
-      /* A fülek felül mindig látszanak, ezért itt nincs szükség külön linkekre. */
-      var whoLink = '';
       if(!open.length){
         regBody.innerHTML = '<p class="meta">'+esc(T('Jelenleg nincs olyan verseny, amelyre lehet jelentkezni.','Momentálne nie je turnaj, na ktorý sa dá prihlásiť.'))+'</p>'
           + (fullTours.length
               ? '<div class="banner" role="status">'+esc(T('Ezek a versenyek már megteltek: ','Tieto turnaje sú už naplnené: '))
                 + fullTours.map(function(t){ return esc(T(t.location_hu, t.location_sk)) + ' (' + tourCount(t.id) + ' / ' + tourCapacity(t) + ')'; }).join(' · ')
                 + '</div>'
-              : '')
-          + whoLink;
+              : '');
         return;
       }
       if(!selectedTid || !open.some(function(t){return t.id===selectedTid;})){
@@ -5183,56 +5214,31 @@ try{ db = logWrapDb(db); }catch(e){ /* régi böngésző: marad a naplózás né
             + fullTours.map(function(t){ return esc(T(t.location_hu, t.location_sk)) + ' (' + tourCount(t.id) + ' / ' + tourCapacity(t) + ')'; }).join(' · ')
             + '</div>'
           : '');
-      var saved = loadLastReg();
-      var banner = '';
-      if(saved && saved.tid === selectedTid){
-        lastRegId = saved.id || null;
-        banner = '<div class="banner" role="status">'
-          + esc(T('Erre a versenyre már jelentkezett','Na tento turnaj ste sa už prihlásili'))
-          + (saved.name ? ' ('+esc(saved.name)+')' : '') + '. '
-          + '<button type="button" class="btn sm secondary" onclick="MUB.cancelRegistration()">'+esc(T('Jelentkezés visszavonása','Zrušiť prihlášku'))+'</button>'
-          + '</div>';
+      if(regSuccess){
+        /* Sikeres jelentkezés: előugró ablak a verseny, név és azonosító kimutatásával. */
+        regBody.innerHTML = list + regSuccessHtml();
+        return;
       }
-      /* Az előző jelentkezés adatait NEM írjuk be magától – inkább rákérdezünk,
-         mert egy gépen gyakran több embernek is segítenek a jelentkezésben. */
-      var pre = loadLastReg();
-      var prefillNote = (pre && !regPrefillOff && (pre.name || pre.code))
-        ? '<div class="prefillnote" id="reg-prefill-note">'
-          + '<strong>'+esc(T('Legutóbb ezen a gépen: ','Naposledy na tomto počítači: '))+esc(pre.name || '')+(pre.code ? ' ('+esc(shortCodeOf(pre.code))+')' : '')+'</strong><br>'
-          + esc(T('Ugyanaz a személy jelentkezik most is?','Prihlasuje sa teraz tá istá osoba?'))
-          + ' <button type="button" class="btn sm" onclick="MUB.useLastReg()">'+esc(T('Igen, ugyanaz','Áno, tá istá'))+'</button>'
-          + ' <button type="button" class="btn sm secondary" onclick="MUB.clearRegForm()">'+esc(T('Nem, más valaki','Nie, niekto iný'))+'</button>'
-          + '</div>'
-        : '';
-      var formHtml = ''
-        + '<form id="reg-form" class="card stack">'
-        + prefillNote
-        /* A versenyt itt is ki lehet választani – így nem lehet eltéveszteni. */
-        + '<div class="field"><label for="f-tid">'+esc(T('Melyik versenyre jelentkezik?','Na ktorý turnaj sa prihlasujete?'))+'</label>'
-        + '<select id="f-tid" onchange="MUB.selectTournament(this.value)">'
-        + open.map(function(t){
-            return '<option value="'+esc(t.id)+'"'+(t.id===selectedTid?' selected':'')+'>'+esc(T(t.location_hu,t.location_sk))+' – '+esc(fmtDate(t.date))+'</option>';
-          }).join('')
-        + '</select></div>'
+      var formHtml = '<form id="reg-form" class="card stack">'
+        + (regEditing ? '<div class="banner" role="status"><strong>'+esc(T('Jelentkezés módosítása','Úprava prihlášky'))+'</strong> — '+esc(T('javítsa a nevet vagy az azonosító kódot, majd mentse.','opravte meno alebo ID a uložte.'))+'</div>' : '')
         + '<p class="chosenline">'+esc(T('Jelentkezik: ','Prihlasujete sa na: '))+'<strong>'+esc(regChosenLabel)+'</strong></p>'
-        + '<div class="field"><label for="f-code">'+esc(T('Azonosító (rövid kód)','Identifikačné číslo (krátky kód)'))+'</label><input id="f-code" inputmode="numeric" autocomplete="off" placeholder="43" oninput="MUB.lookupCode(this.value)"></div>'
+        + '<div class="field"><label for="f-code">'+esc(T('Azonosító kód','Identifikačné číslo'))+'</label>'
+        + '<input id="f-code" inputmode="numeric" autocomplete="off" placeholder="43" value="'+esc(regEditing && regEditing.code ? regEditing.code : '')+'" oninput="MUB.lookupCode(this.value)"></div>'
         + '<p id="f-code-hint" class="meta codewarn" hidden></p>'
-        + '<p class="meta hintline">'+esc(T('A jelentkezés a verseny napján a kezdés időpontjáig tart (alapból 8:30), utána magától lezárul.','Prihlasovanie trvá do času začiatku turnaja (štandardne 8:30), potom sa automaticky uzavrie.'))+'</p>'
-        + '<p class="meta hintline">'+esc(T('Írja be a rövid azonosítóját (a neve melletti sorszámot) — a nevét magától kitöltjük. A kártyán lévő hosszú szám is jó: abból is megkeressük a rövid kódot. Ha egyiket sem tudja, kezdje el írni a nevét: a listából kiválasztva az azonosítót is kitöltjük.',
-                                                'Zadajte svoj krátky identifikačný kód (poradové číslo pri mene) — meno doplníme automaticky. Dobré je aj dlhé číslo z karty: krátky kód z neho zistíme. Ak neviete ani jedno, začnite písať meno: po výbere zo zoznamu doplníme aj identifikáciu.'))+'</p>'
-        + '<div class="field"><label for="f-name">'+esc(T('Név','Meno'))+'</label><input id="f-name" list="reg-name-suggest" required autocomplete="name" placeholder="'+esc(T('Vezetéknév és keresztnév','Priezvisko a meno'))+'" oninput="MUB.lookupName(this.value)"></div>'
+        + '<div class="field"><label for="f-name">'+esc(T('Név','Meno'))+'</label>'
+        + '<input id="f-name" list="reg-name-suggest" required autocomplete="off" placeholder="'+esc(T('Vezetéknév és keresztnév','Priezvisko a meno'))+'" value="'+esc(regEditing && regEditing.name ? regEditing.name : '')+'" oninput="MUB.lookupName(this.value)"></div>'
         + '<p id="f-name-hint" class="meta" hidden></p>'
         + '<div id="reg-dup" class="banner duptaken" role="alert" hidden></div>'
-        + '<p class="chosenline">'+esc(T('Jelentkezés ide: ','Prihláška na: '))+'<strong>'+esc(regChosenLabel)+'</strong></p>'
-        + '<button class="btn" type="submit" id="submit-btn">'+esc(T('Jelentkezés elküldése','Odoslať prihlášku'))+'</button>'
+        + '<button class="btn" type="submit" id="submit-btn">'+esc(regEditing ? T('Módosítás mentése','Uložiť zmenu') : T('Jelentkezés elküldése','Odoslať prihlášku'))+'</button>'
+        + '<div class="reghowto">'
+        + '<p class="meta hintline">'+esc(T('Írja be a rövid azonosítóját (a neve melletti sorszámot) — a nevét magától kitöltjük. A kártyán lévő hosszú szám is jó: abból is megkeressük a rövid kódot. Ha az azonosítóját nem tudja, csak írja be a nevét — kód nélkül is jelentkezhet.','Zadajte svoj krátky identifikačný kód (poradové číslo pri mene) — meno doplníme automaticky. Dobré je aj dlhé číslo z karty: krátky kód z neho zistíme. Ak svoje ID neviete, napíšte len meno — prihlásiť sa dá aj bez kódu.'))+'</p>'
+        + '<p class="meta hintline">'+esc(T('A névhez a portál javaslatokat ad (pl. „Juh” → Juhász János), de nem kötelező választani: nyugodtan írja be, ahogy szokta.','Pri mene portál ponúka návrhy (napr. „Juh” → Juhász János), ale vyberať nem musíte: napíšte ho tak, ako ste zvyknutí.'))+'</p>'
+        + '<p class="meta hintline">'+esc(T('A jelentkezés a verseny napján a kezdés időpontjáig tart (alapból 8:30), utána magától lezárul.','Prihlasovanie trvá do času začiatku turnaja (štandardne 8:30), potom sa automaticky uzavrie.'))+'</p>'
+        + '<p class="meta hintline">'+esc(T('A visszavonás a „Ki jelentkezett?” menüben lehetséges: keresse meg a nevét, és nyomja meg a Kijelentkezés gombot.','Odhlásiť sa dá v ponuke „Kto sa prihlásil?”: nájdite svoje meno a stlačte tlačidlo Odhlásenie.'))+'</p>'
+        + '</div>'
         + '</form>';
-      regBody.innerHTML = banner + whoLink + list + formHtml + withdrawBox(ts.slice().sort(byDateDesc))
-        + '<div id="reg-confirm" class="card confirm" hidden><div class="mark">✓</div><h2>'+esc(T('Jelentkezés elküldve!','Prihláška odoslaná!'))+'</h2>'
-        + '<p class="chosenline" id="reg-confirm-where"></p>'
-        + '<button type="button" class="btn secondary sm" onclick="MUB.cancelRegistration()" id="cancel-reg-btn">'+esc(T('Mégsem, visszavonom','Predsa len, zrušiť'))+'</button> '
-        + '<button type="button" class="btn secondary sm" onclick="MUB.resetRegForm()">'+esc(T('Új jelentkezés','Nová prihláška'))+'</button></div>';
+      regBody.innerHTML = list + formHtml;
       document.getElementById('reg-form').addEventListener('submit', submitRegistration);
-      prefillRegForm();
       fillNameSuggest(regBody);
       });
     });
@@ -5356,9 +5362,17 @@ try{ db = logWrapDb(db); }catch(e){ /* régi böngésző: marad a naplózás né
           hint.hidden = false;
           hint.textContent = T('Azonosító: ','ID: ') + id + ' — ' + T('kitöltöttük a mezőt. Ha nem jó, írja át.','doplnili sme do poľa. Ak nie je správne, prepíšte.');
         }
-      } else if(hint){
-        hint.hidden = false;
-        hint.textContent = T('Ezt a nevet nem találom a nyilvántartásban — írja be a kártyáján lévő azonosítót is, vagy szóljon a szervezőnek.','Toto meno sa v evidencii nenašlo — zadajte aj identifikačné číslo z karty alebo sa obráťte na organizátora.');
+      } else {
+        /* ha a kódot a névből töltöttük ki, de a név már nem található: töröljük */
+        if(codeEl.getAttribute && codeEl.getAttribute('data-auto') === '1'){
+          codeEl.value = '';
+          codeEl.setAttribute('data-auto', '');
+          codeTakenHint('');
+        }
+        if(hint){
+          hint.hidden = false;
+          hint.textContent = T('Ezt a nevet nem találom a nyilvántartásban — írja be a kártyáján lévő azonosítót is, vagy szóljon a szervezőnek.','Toto meno sa v evidencii nenašlo — zadajte aj identifikačné číslo z karty alebo sa obráťte na organizátora.');
+        }
       }
     });
   }
@@ -5370,7 +5384,7 @@ try{ db = logWrapDb(db); }catch(e){ /* régi böngésző: marad a naplózás né
     if(!box) return;
     box.hidden = false;
     box.innerHTML = '<strong>' + esc(title) + '</strong><br>' + esc(text)
-      + '<div style="margin-top:.6rem"><a class="btn sm" href="#jelentkezesaim">' + esc(T('Az én jelentkezéseim','Moje prihlášky')) + '</a></div>';
+      + '<div style="margin-top:.6rem"><a class="btn sm" href="#jelentkezok">' + esc(T('Ki jelentkezett?','Kto sa prihlásil?')) + '</a></div>';
     if(box.scrollIntoView) box.scrollIntoView({ block: 'center' });
   }
   function codeTakenHint(code){
@@ -5408,7 +5422,10 @@ try{ db = logWrapDb(db); }catch(e){ /* régi böngésző: marad a naplózás né
     if(!nameEl) return;
     var q = String(code||'').replace(/\s+/g,'');
     if(!q){
-      if(nameEl.readOnly){ nameEl.readOnly = false; nameEl.value = ''; }
+      if(nameEl.getAttribute && nameEl.getAttribute('data-auto') === '1'){
+        nameEl.value = '';
+        if(nameEl.setAttribute) nameEl.setAttribute('data-auto', '');
+      }
       if(hint) hint.hidden = true;
       return;
     }
@@ -5426,16 +5443,15 @@ try{ db = logWrapDb(db); }catch(e){ /* régi böngésző: marad a naplózás né
       var el = document.getElementById('f-name');
       var h = document.getElementById('f-name-hint');
       if(!el) return;
-      var wasAuto = el.readOnly;
+      var wasAuto = !!(el.getAttribute && el.getAttribute('data-auto') === '1');
       if(p && String(p.name||'').trim()){
-        el.value = p.name; el.readOnly = true;
-        if(h){ h.hidden = false; h.textContent = T('Megtaláltuk: ','Našli sme: ') + p.name + ' — ' + T('a nevet nem kell beírni.','meno netreba vypĺňať.'); }
+        el.value = p.name;                    /* a név „kiugrik” — de át is írható */
+        if(el.setAttribute) el.setAttribute('data-auto', '1');
+        if(h){ h.hidden = false; h.textContent = T('Megtaláltuk: ','Našli sme: ') + p.name + ' — ' + T('ha nem egyezik, írja át.','ak nesúhlasí, prepíšte.'); }
       } else if(p){
-        el.readOnly = false;
         if(wasAuto) el.value = '';
         if(h){ h.hidden = false; h.textContent = T('Ez az azonosító szám megvan, de nincs hozzá név mentve. Kérjük, írja be a nevét is.','Toto identifikačné číslo existuje, ale nie je k nemu uložené meno. Prosím, zadajte aj svoje meno.'); }
       } else {
-        el.readOnly = false;
         if(wasAuto) el.value = '';
         if(h){ h.hidden = false; h.textContent = T('Ezt az azonosító számot nem találom. Írja be a nevét is, vagy szóljon a szervezőnek.','Toto identifikačné číslo sa nenašlo. Zadajte aj svoje meno alebo sa obráťte na organizátora.'); }
       }
@@ -5496,6 +5512,21 @@ try{ db = logWrapDb(db); }catch(e){ /* régi böngésző: marad a naplózás né
       return;
     }
     if(!name || !selectedTid) return;
+    /* Ha egy sikeres jelentkezést módosítunk: a meglévő bejegyzést írjuk felül. */
+    if(regEditing){
+      var btnE = document.getElementById('submit-btn');
+      btnE.disabled = true; btnE.textContent = T('Mentés…','Uloženie…');
+      db.collection('registrations').doc(regEditing.id).set({ name: name, code: code }, { merge: true }).then(function(){
+        invalidate('registrations'); CACHE.registrations = null;
+        var ed = regEditing; regEditing = null;
+        regSuccess = { id: ed.id, name: name, code: code, tour: regChosenLabel };
+        renderRegister(document.getElementById('view'));
+      }).catch(function(err){
+        btnE.disabled = false; btnE.textContent = T('Módosítás mentése','Uložiť zmenu');
+        alert(T('A módosítás nem sikerült, próbálja meg újra.','Úprava zlyhala, skúste znova.') + ' (' + err.message + ')');
+      });
+      return;
+    }
     var btn = document.getElementById('submit-btn');
     btn.disabled = true; btn.textContent = T('Küldés…','Odosiela sa…');
     function reset(){
@@ -5512,17 +5543,14 @@ try{ db = logWrapDb(db); }catch(e){ /* régi böngésző: marad a naplózás né
         code: code,
         ts: firebase.firestore.FieldValue.serverTimestamp()
       }).then(function(docRef){
-        lastRegId = docRef.id;
-        saveLastReg({id:docRef.id, tid:selectedTid, name:name, code:code});
-        addMyReg({id:docRef.id, tid:selectedTid, name:name, code:code});
         invalidate('registrations');
-        document.getElementById('reg-form').hidden = true;
-        document.getElementById('reg-confirm').hidden = false;
-        var where = document.getElementById('reg-confirm-where');
-        if(where) where.innerHTML = esc(T('Verseny: ','Turnaj: ')) + '<strong>' + esc(regChosenLabel) + '</strong> · ' + esc(name) + (code ? ' (' + esc(T('azonosító','identifikačné číslo')) + ': ' + esc(code) + ')' : '');
+        CACHE.registrations = null;
+        regSuccess = { id: docRef.id, name: name, code: code, tour: regChosenLabel };
+        renderRegister(document.getElementById('view'));
       }).catch(function(err){
+        reset();
         alert(T('A jelentkezés nem sikerült, próbálja meg újra.','Prihlásenie zlyhalo, skúste to znova.') + ' (' + err.message + ')');
-      }).finally(reset);
+      });
     }
     /* védelem a véletlen kétszeri jelentkezés ellen */
     db.collection('registrations').where('tournamentId','==',selectedTid).get().then(function(snap){
@@ -5559,8 +5587,8 @@ try{ db = logWrapDb(db); }catch(e){ /* régi böngésző: marad a naplózás né
         var dl = T('Már be van jelentkezve!','Už ste prihlásený!');
         var dupTxt = T('Ez a név már szerepel a jelentkezők között ezen a versenyen','Toto meno sa už nachádza medzi prihlásenými na tomto turnaji')
           + (dupNev ? ' (' + dupNev + ')' : '') + '. '
-          + T('Egy ember egy versenyre csak egyszer jelentkezhet, ezért a másodikat nem küldtük be. A jelentkezését az „Az én jelentkezéseim” fülön tudja megnézni, és ha mégsem szeretne jönni, ott visszavonhatja.',
-              'Jeden človek sa môže prihlásiť na turnaj len raz, preto sme druhú prihlášku neodoslali. Svoju prihlášku nájdete na karte „Moje prihlášky” a ak nechcete prísť, môžete ju tam zrušiť.');
+          + T('Egy ember egy versenyre csak egyszer jelentkezhet, ezért a másodikat nem küldtük be. Ha Ön az, nem kell újra jelentkeznie — a nevét megtalálja a „Ki jelentkezett?” menüben.',
+              'Jeden človek sa môže prihlásiť na turnaj len raz, preto sme druhú prihlášku neodoslali. Ak ste to vy, nemusíte sa znova prihlásiť — meno nájdete v ponuke „Kto sa prihlásil?”.');
         showRegDup(dl, dupTxt);
         return;
       }
@@ -10638,6 +10666,7 @@ A pénz a játék alatt lehet oszlopokban, de az utolsó játék előtt a tulajd
     hideInstallCard: hideInstallCard, reloadPage: reloadPage, setMenuVisible: setMenuVisible,
     moveHomeModule: moveHomeModule, toggleHomeModule: toggleHomeModule, setHomeResults: setHomeResults, mrPickTournament: mrPickTournament,
     setInfoLevel: setInfoLevel, goAdminSeasons: goAdminSeasons, autoLoadSheets: autoLoadSheets,
+    editRegSuccess: editRegSuccess, newRegAfterSuccess: newRegAfterSuccess,
     toggleGallerySel: toggleGallerySel, selectAllGallery: selectAllGallery, deleteSelectedGallery: deleteSelectedGallery,
     deleteAlbumGallery: deleteAlbumGallery, moveSelectedGallery: moveSelectedGallery,
     loadSheet: loadSheet,
