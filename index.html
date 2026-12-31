@@ -863,7 +863,7 @@ try{ db = logWrapDb(db); }catch(e){ /* régi böngésző: marad a naplózás né
 
   /* A weblap változatának száma. Minden feltöltésnél eggyel feljebb lép,
      így egy pillantással látszik, hogy a frissítés megérkezett-e (Ctrl+F5 után). */
-  var BUILD = 118;
+  var BUILD = 119;
   var BUILD_DATE = '2026-11-15';
 
   /* A régi weblap (Google Sites) címe — a láblécben és a galéria súgójában is ez szerepel. */
@@ -4958,24 +4958,6 @@ try{ db = logWrapDb(db); }catch(e){ /* régi böngésző: marad a naplózás né
   /* ---------- REGISTER (public) ---------- */
   var selectedTid = null;
   var regChosenLabel = '';    /* a kiválasztott verseny neve+dátuma – mindig kiírjuk, hova megy a jelentkezés */
-  /* Visszavonás ugyanolyan módon, ahogy a jelentkezés történik: azonosító szám beírásával.
-     Bárki kijelenthet bárkit – így egy fiatal segíthet egy idős játékosnak. */
-  function withdrawBox(ts){
-    var opts = ts.length
-      ? ts.map(function(t){ return '<option value="'+esc(t.id)+'">'+esc(T(t.location_hu,t.location_sk))+' ('+esc(t.date||'')+')</option>'; }).join('')
-      : '<option value="">'+esc(T('nincs verseny','žiadny turnaj'))+'</option>';
-    return '<details class="whobox noprint" style="margin-top:1.8rem">'
-      + '<summary>'+esc(T('Visszavonás: ha már jelentkezett, de mégsem tud jönni','Zrušenie prihlášky: ak ste sa už prihlásili, ale nemôžete prísť'))+'</summary>'
-      + '<div class="whobody">'
-      + '<p class="meta">'+esc(T('Írja be ugyanazt az azonosító számot, amivel jelentkezett — a jelentkezés törlődik. Az azonosítót és a nevet is írja be. Ha egy idős játékosnak segít, az ő adatait írja be — így nem lehet véletlenül másét visszavonni.','Zadajte to isté identifikačné číslo, ktorým ste sa prihlásili — prihláška sa zruší. Je v poriadku aj to, ak niekto odhlási niekoho iného (napr. mladý pomôže staršiemu hráčovi).'))+'</p>'
-      + '<div class="field"><label for="w-tid">'+esc(T('Melyik verseny?','Ktorý turnaj?'))+'</label><select id="w-tid">'+opts+'</select></div>'
-      + '<div class="field"><label for="w-code">'+esc(T('Azonosító (rövid kód)','Identifikačné číslo (krátky kód)'))+'</label><input id="w-code" inputmode="numeric" autocomplete="off" placeholder="43"></div>'
-      + '<div class="field"><label for="w-name">'+esc(T('Név (ugyanaz, amivel jelentkezett)','Meno (to isté, ako pri prihláške)'))+'</label><input id="w-name" autocomplete="off" placeholder="'+esc(T('Vezetéknév és keresztnév','Priezvisko a meno'))+'"></div>'
-      + '<p class="meta" style="margin:-.3rem 0 .6rem">'+esc(T('A rövid kód a név melletti sorszám. Ha csak a kártyán lévő hosszú számot tudja, azt is beírhatja.',
-                                                              'Krátky kód je poradové číslo pri mene. Ak poznáte len dlhé číslo z karty, môžete zadať aj to.'))+'</p>'
-      + '<button type="button" class="btn danger" onclick="MUB.withdrawByCode()" id="w-btn">'+esc(T('Jelentkezés visszavonása','Zrušiť prihlášku'))+'</button>'
-      + '</div></details>';
-  }
   /* Név összehasonlításhoz: ékezet nélkül, kisbetűvel, szóközök nélkül. */
   function normNameKey(s){
     return String(s == null ? '' : s).replace(/\s+/g, '').toLowerCase()
@@ -5458,35 +5440,6 @@ try{ db = logWrapDb(db); }catch(e){ /* régi böngésző: marad a naplózás né
     });
   }
   var lastRegId = null;
-  var regPrefillOff = false;   /* ha valaki kitörli a mezőket, ne töltődjön vissza újra */
-  /* Az előző jelentkezés adatainak kitörlése – hogy senki ne jelentkezzen véletlenül
-     más nevében (pl. ha legutóbb egy idős játékosnak segített). */
-  function clearRegForm(){
-    regPrefillOff = true;
-    var c = document.getElementById('f-code'), n = document.getElementById('f-name');
-    if(c) c.value = '';
-    if(n){ n.value = ''; n.readOnly = false; }
-    var h = document.getElementById('f-name-hint'); if(h) h.hidden = true;
-    var note = document.getElementById('reg-prefill-note'); if(note) note.hidden = true;
-    if(c && c.focus) c.focus();
-  }
-  /* „Igen, ugyanaz" – csak ilyenkor töltjük be az előző adatokat. */
-  function useLastReg(){
-    var m = loadLastReg();
-    regPrefillOff = false;
-    var note = document.getElementById('reg-prefill-note'); if(note) note.hidden = true;
-    var nameEl = document.getElementById('f-name');
-    var codeEl = document.getElementById('f-code');
-    if(codeEl && m && m.code){
-      codeEl.value = m.code;
-      lookupCode(m.code);
-    } else if(nameEl && m && m.name){
-      nameEl.value = m.name;
-    }
-    if(codeEl && codeEl.focus) codeEl.focus();
-  }
-  /* Semmit nem töltünk ki magától – a látogató dönt: ugyanaz a személy, vagy más. */
-  function prefillRegForm(){}
   function submitRegistration(ev){
     ev.preventDefault();
     var name = document.getElementById('f-name').value.trim();
@@ -5614,28 +5567,6 @@ try{ db = logWrapDb(db); }catch(e){ /* régi böngésző: marad a naplózás né
         doAdd();
       });
     }).catch(function(){ if(!elutasitva) doAdd(); });
-  }
-  function cancelRegistration(){
-    if(!lastRegId){
-      alert(T('Ezen az oldalon nincs visszavonható jelentkezés.','Na tejto stránke nie je žiadna prihláška na zrušenie.'));
-      return;
-    }
-    var btn = document.getElementById('cancel-reg-btn');
-    if(btn) btn.disabled = true;
-    withdrawRegDoc(lastRegId, function(ok, err){
-      if(!ok){
-        if(btn) btn.disabled = false;
-        alert(T('Nem sikerült visszavonni. Kérjük, próbálja meg újra, vagy szóljon a szervezőnek.','Zrušenie sa nepodarilo. Skúste znova alebo sa obráťte na organizátora.')
-          + (err ? ' (' + (err.code || err.message) + ')' : ''));
-        return;
-      }
-      removeMyReg(lastRegId, selectedTid, '');
-      lastRegId = null; clearLastReg();
-      invalidate('registrations');
-      CACHE.registrations = null;
-      alert(T('A jelentkezését visszavontuk.','Vašu prihlášku sme zrušili.'));
-      resetRegForm();
-    });
   }
   function resetRegForm(){ renderRegister(document.getElementById('view')); }
 
@@ -10620,7 +10551,7 @@ A pénz a játék alatt lehet oszlopokban, de az utolsó játék előtt a tulajd
     addInfoRow: addInfoRow, addInfoPreset: addInfoPreset, removeInfoRow: removeInfoRow, setInfoRow: setInfoRow,
     updateImportTarget: updateImportTarget,
     parseAlbumBlocks: parseAlbumBlocks, blocksToText: blocksToText, htmlToBlocks: htmlToBlocks,
-    selectTournament: selectTournament, lookupCode: lookupCode, resetRegForm: resetRegForm, cancelRegistration: cancelRegistration, clearRegForm: clearRegForm, useLastReg: useLastReg,
+    selectTournament: selectTournament, lookupCode: lookupCode, resetRegForm: resetRegForm,
     withdrawByCode: withdrawByCode, deleteRegPublic: deleteRegPublic, adminDeleteReg: adminDeleteReg, printAttendance: printAttendance, printAttendancePublic: printAttendancePublic,
     saveRules: saveRules, resetRulesToDefault: resetRulesToDefault,
     askWithdrawReg: askWithdrawReg, cancelWithdrawReg: cancelWithdrawReg, confirmWithdrawReg: confirmWithdrawReg,
